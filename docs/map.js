@@ -52,7 +52,7 @@
    testContext.fillRect(0,0,1,1);
    return Array.from(testContext.getImageData(0,0,1,1).data).slice(0,3);
  }
- const hatchColor=[124,100,147],exteriorTint=[248,249,246],exteriorWash=.38;
+ const hatchColor=[124,100,147],exteriorTint=[248,249,246],exteriorWash=.80;
  let colors,fg,bg,muted,coastInk,table;
  let focused=false,plainView=false,bosoView=false;
  function palette(){
