@@ -145,3 +145,25 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 .map-zoom{position:absolute;bottom:10px;right:10px;display:flex;gap:1px;border:1px solid #aebfaf;border-radius:8px;overflow:hidden;background:#c4d0c3}.map-zoom button{width:44px;height:44px;border:0;background:#fffefbf5;font-size:21px}.map-zoom button:disabled{color:#a3aaa2}.map-panel{position:relative}.sheet{overflow:hidden}.sheet canvas{user-select:none;-webkit-user-select:none}
 
 .sea-key{display:flex;flex-wrap:wrap;gap:3px 14px;padding:3px 18px;font-size:12px;color:#4c6266}.seismic-key{color:#625084}.sea-mark{width:22px;border-top:4px solid #82a7bb}.inspect-info{margin:4px 16px;padding:6px 9px;background:#eef3f0;border-radius:4px;font-size:13px}.map-commands{min-height:29px}@media(max-width:540px){.sea-key{padding-inline:12px}.tools .place-tools{order:-1}}
+
+.camera-controls {position:absolute;left:9px;top:8px;display:flex;align-items:center;gap:6px}
+.drag-tools,.top-view {border:1px solid #aebfaf;border-radius:8px;background:#fffefbf5;box-shadow:0 1px 3px #16392b22}
+.drag-tools {display:flex;min-width:0;margin:0;padding:2px;gap:2px}
+.drag-tools label {position:relative;cursor:pointer;touch-action:manipulation}
+.drag-tools input,.visually-hidden {position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip-path:inset(50%);white-space:nowrap;border:0}
+.drag-tools span {display:grid;place-items:center;min-width:47px;min-height:38px;padding:0 9px;border-radius:5px;color:#35564a;font-size:13px;font-weight:650}
+.drag-tools input:checked+span {color:white;background:var(--accent)}
+.drag-tools input:focus-visible+span {outline:3px solid #117987;outline-offset:1px}
+.top-view {display:flex;align-items:center;justify-content:center;gap:5px;min-height:44px;min-width:49px;padding:0 7px;font-weight:650;font-size:12px}
+.compass-needle {position:relative;display:inline-block;width:10px;height:22px}
+.compass-needle::before,.compass-needle::after {content:"";position:absolute;left:0;width:0;height:0;border-inline:5px solid transparent}
+.compass-needle::before {top:0;border-bottom:12px solid #a34231}.compass-needle::after {bottom:0;border-top:10px solid #72867d}
+.orbit-pivot {position:absolute;width:11px;height:11px;border:2px solid var(--accent);border-radius:50%;box-shadow:0 0 0 2px var(--paper);transform:translate(-50%,-50%);pointer-events:none}
+@media(max-width:540px),(pointer:coarse) {
+ .camera-controls {top:5px;left:5px;gap:4px}
+ .drag-tools span {min-width:44px;min-height:44px;padding:0 6px}
+ .top-view {min-height:46px}
+}
+
+.compass-needle{width:22px}.compass-needle::before,.compass-needle::after{left:6px}
+.tilt-readout{position:absolute;top:calc(100% + 4px);left:0;padding:1px 5px;border-radius:4px;background:var(--paper);color:var(--foreground);font:600 12px/1.6 var(--ui);font-variant-numeric:tabular-nums;pointer-events:none}

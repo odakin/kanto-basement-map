@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=nav5">
+  <link rel="stylesheet" href="map.css?v=orbit7">
   <script defer src="model.js?v=wide"></script><script defer src="elevation.js?v=wide"></script>
   <script defer src="kanto-sea.js"></script>
-  <script defer src="japan.js?v=coast6"></script><script defer src="map.js?v=nav6"></script>
+  <script defer src="japan.js?v=coast6"></script><script defer src="map.js?v=orbit7"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -31,7 +31,16 @@
       </nav>
       <div class="map-head"><h2>地表と堆積層の底</h2><button type="button" class="scope-control">平野を拡大</button><span class="map-multiplier" aria-label="現在の鉛直倍率">鉛直 12倍</span></div>
       <div class="sheet">
-        <canvas role="img" aria-label="全国をドラッグで移動し、ホイール、ピンチ、またはプラス・マイナスのボタンで拡大縮小できる立体地図。回転は視点ボタンでも操作できます。"></canvas>
+        <canvas role="img" aria-describedby="gesture-help" aria-label="回転と移動を切り替えられる立体地図。回転モードではドラッグまたは1本指で視点を回せます。"></canvas>
+        <i class="orbit-pivot" aria-hidden="true" hidden></i>
+        <div class="camera-controls">
+          <button type="button" class="top-view" aria-label="現在の場所を北が上の真上視点に戻す" title="北を上にして真上から見る"><span class="compass-needle" aria-hidden="true"></span><span>真上</span></button>
+          <fieldset class="drag-tools"><legend class="visually-hidden">ドラッグまたは1本指で行う操作</legend>
+            <label><input type="radio" name="drag-action" value="orbit" checked><span>回転</span></label>
+            <label><input type="radio" name="drag-action" value="pan"><span>移動</span></label>
+          </fieldset>
+          <span class="tilt-readout" hidden></span>
+        </div>
         <div class="map-zoom" role="group" aria-label="地図の拡大縮小">
           <button type="button" data-zoom="in" aria-label="地図を拡大">＋</button>
           <button type="button" data-zoom="out" aria-label="地図を縮小">−</button>
@@ -50,7 +59,7 @@
       <div class="sea-key"><span class="seabed-key">青い格子は海底面</span><span class="seismic-key">紫は海域の地震基盤（J-SHIS）</span></div>
       <span class="guide-key"><i></i>赤い縦の点線は地点直下の基盤まで</span>
       <p class="inspect-info" role="status" hidden></p>
-      <div class="map-commands"><p class="map-tip">ドラッグで回転</p><button type="button" class="compare-here" hidden>この地点を全国モデルで比較</button></div>
+      <div class="map-commands"><p class="map-tip" id="gesture-help">ドラッグで回転</p><button type="button" class="compare-here" hidden>この地点を全国モデルで比較</button></div>
     </section>
     <form class="tools" onsubmit="return false" aria-label="地図の操作">
       <section class="place-tools" hidden><label class="group-title" for="region-choice">表示地域</label><select id="region-choice"></select>
