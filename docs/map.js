@@ -103,6 +103,7 @@
    if(zone[b]!==missing&&zone[d]!==missing&&zone[c]!==missing&&extra[b]===extra[d]&&extra[b]===extra[c])faces.push(b,d,c);
   }
  }
+ const geologicalEdges=data.national?null:CoverageEdge.segments(faces,extra,xpos,ypos);
  // Map samples and well symbols share the same two triangles as the terrain.
  function sampleGrid(x,y,grid,missing){
    const u=(x-sw[0])/dx, v=(y-sw[1])/dy;
@@ -111,9 +112,16 @@
    const a=j*w+i, tx=u-i, ty=v-j;
    const corners=tx+ty<=1 ? [a,a+1,a+w] : [a+w+1,a+w,a+1];
    const weights=tx+ty<=1 ? [1-tx-ty,tx,ty] : [tx+ty-1,1-tx,1-ty];
-   if(corners.some(k=>grid[k]===missing))return null;
-   if(grid===zone&&corners.some(k=>extra[k]!==extra[corners[0]]))return null;
-   return corners.reduce((sum,k,n)=>sum+grid[k]*weights[n],0);
+   let value=0,source;
+   for(let n=0;n<3;n++){
+     if(weights[n]<=1e-9)continue;
+     const k=corners[n];
+     if(grid[k]===missing)return null;
+     if(grid===zone&&source!==undefined&&extra[k]!==source)return null;
+     source=extra[k];
+     value+=grid[k]*weights[n];
+   }
+   return value;
  }
  const groundZ=(x,y)=>(sampleGrid(x,y,elevation,-32768)??0)/1000;
  const wells=TectonicLines.projectWells(data).map(([name,x,y])=>{
@@ -171,6 +179,7 @@
   root.querySelector('.sea-key').hidden=!sea.checked;root.querySelector('.seabed-key').hidden=!groundVisible;root.querySelector('.seismic-key').hidden=data.national||!basementVisible;
   root.querySelector('.map-head h2').textContent=both?topName+'と'+bottomName:groundVisible?topName:bottomName;
   root.querySelector('.contour-key').hidden=!basementVisible;
+  root.querySelector('.coverage-key').hidden=!geologicalEdges||!basementVisible;
   root.querySelector('.depth-legend').hidden=!basementVisible;
   faultLegend.textContent=groundVisible?'線は地表・海底に表示':'線の平面位置を基盤に投影';
   wellLegend.textContent='関東の丸印は坑井位置。';
@@ -264,7 +273,8 @@
      const dist=Math.min(Math.abs(mapX-10*Math.round(mapX/10)),Math.abs(mapY-10*Math.round(mapY/10)));
      const grid=Math.max(0,1-dist*scale/0.85);
      lit*=1-.29*grid;
-     opacity=both ? (zone[a]===missing?.77:.34)+.20*grid : 1;
+     // Ground opacity is independent of the subsurface survey footprint.
+     opacity=both ? .40+.20*grid : 1;
     }else{
      if(dep>4&&gradient>.045)lit*=1-.26*clamp(1-rem/(gradient*.68+.01),0,1);
      rgb=(extra[a]?offshoreColors:table)[clamp(Math.round(dep),0,400)];
@@ -275,7 +285,10 @@
    }
    }
   }
-  if(basementVisible)drawMesh(false,zone,valid,faces,baseZ,pixels);
+  if(basementVisible){
+    drawMesh(false,zone,valid,faces,baseZ,pixels);
+    if(geologicalEdges)CoverageEdge.render(geologicalEdges,screenX,screenY,screenZ,pixels,baseZ,W,H,dpr,scale);
+  }
   const landPixels=both?new Uint8ClampedArray(pixels.length):pixels;
   if(groundVisible)drawMesh(true,earth,landVertices,groundFaces,landZ,landPixels);
   let wall=null;
@@ -308,12 +321,16 @@
    const ix=clamp(Math.floor(screenX*dpr),0,W-1),iy=clamp(Math.floor(screenY*dpr),0,H-1);
    const z=Math.max(landZ[iy*W+ix],baseZ[iy*W+ix]);
    const u=(screenX-ox)/scale,v=(screenY-oy)/scale;
-   if(!Number.isFinite(z))return null;
-   const far=-v*st-z*ct;
+   const hit=Number.isFinite(z);
+   // An empty basement pixel has no 3D pick. Only a vertical (map) view
+   // identifies its geographic location unambiguously without a surface.
+   if(!hit&&(data.national||groundVisible||st<.99999))return null;
+   const far=hit?-v*st-z*ct:-v/st;
    const x=(u*ca-far*sa)/stretch,y=u*sa+far*ca;
+   if(!hit&&(x<sw[0]||x>ne[0]||y<sw[1]||y>ne[1]))return null;
    const nearest=clamp(Math.round((y-sw[1])/dy),0,h-1)*w+clamp(Math.round((x-sw[0])/dx),0,w-1);
-   return {lon:origin[0]+x/gridKx,lat:origin[1]+y/kmDegree,altitude:-v*ct+z*st,
-     hit:true,marine:!!marine[nearest],seismic:data.national||!!extra[nearest],
+   return {lon:origin[0]+x/gridKx,lat:origin[1]+y/kmDegree,altitude:hit?-v*ct+z*st:0,
+     hit,emptyBasement:!hit,marine:!!marine[nearest],seismic:data.national||!!extra[nearest],
      surface:sampleGrid(x,y,elevation,-32768),base:sampleGrid(x,y,zone,missing)};
   };
   function path(points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();}
@@ -411,6 +428,7 @@
  const placeName=root.querySelector('h1'),intro=root.querySelector('#intro-text'),kantoIntro=intro.textContent;
  const cityByName=new Map(JapanAtlas.cities.map(([name,lon,lat])=>[name,[lon,lat]]));
  cityByName.set('房総半島',[140.27,35.45]);
+ cityByName.set('宇都宮南方',[139.86756,36.495]);
  cityByName.set('東京湾中央',[139.85,35.45]);cityByName.set('九十九里浜沖',[140.6,35.45]);
  regionChoice.add(new Option('日本全図','all'));
  for(const name of cityByName.keys())regionChoice.add(new Option(name+'周辺','city:'+name));
@@ -569,8 +587,8 @@
    syncDragAction();
    const cam=camera??lastCamera;
    const withinKanto=cam&&cam.lon>=138.3&&cam.lon<=140.99&&cam.lat>=34.49&&cam.lat<=37.27&&cam.span<650;
-   compareButton.hidden=national?!withinKanto:!memo.japan;
-   compareButton.textContent=national?'この地点を関東の地質図で比較':'この地点を全国モデルで比較';
+   compareButton.hidden=national&&!withinKanto;
+   compareButton.textContent=national?'同じ視点で関東の地質基盤を比較':'同じ視点で J-SHIS の基盤を比較';
    scaleUI();
  }
  function install(s){
@@ -830,18 +848,21 @@
    gesture=null;finishGesture();
    if(tap&&pickPoint){
      const p=localPoint(e),sample=pickPoint(p.x,p.y);
-     if(!sample?.hit){inspect.hidden=true;return;}
+     if(!sample||(!sample.hit&&!sample.emptyBasement)){inspect.hidden=true;return;}
      const height=v=>v==null?'データなし':(v<0?'海面下 ':'標高 ')+Math.abs(Math.round(v)).toLocaleString('ja-JP')+' m';
      const base=sample.base==null?null:-sample.base*10;
-     inspect.textContent='表示面の概算　'+(sample.marine?'海底 ':'地表 ')+height(sample.surface)+' ／ '+(sample.seismic?'地震基盤 ':'地質基盤 ')+height(base);
+     const geological=!sample.seismic&&!national;
+     const localBase=base===null?'復元範囲外':height(base);
+     const surfaceName=sample.marine?'海底 ':'地表 ';
+     const localReading=surfaceName+height(sample.surface)+' ／ 地質基盤 '+localBase;
+     inspect.textContent=geological?localReading:'表示面の概算　'+surfaceName+height(sample.surface)+' ／ 地震基盤 '+height(base);
      inspect.hidden=false;
-     if(sample.seismic){
-       const seq=++inspectSequence;
-       JapanAtlas.cellAt(sample.lon,sample.lat).then(cell=>{
-         if(!cell||seq!==inspectSequence||inspect.hidden)return;
-         inspect.textContent='約1 kmメッシュ（1 m丸め）　'+(cell.marine?'海底 ':'地表 ')+height(cell.surface)+' ／ 地震基盤 '+height(cell.basement);
-       }).catch(()=>{ /* The interpolated display values remain available. */ });
-     }
+     const seq=++inspectSequence;
+     JapanAtlas.cellAt(sample.lon,sample.lat).then(cell=>{
+       if(seq!==inspectSequence||inspect.hidden)return;
+       if(geological)inspect.textContent=localReading+' ／ 地震基盤（J-SHIS） '+(cell?height(cell.basement):'データなし');
+       else if(cell)inspect.textContent='約1 kmメッシュ（1 m丸め）　'+(cell.marine?'海底 ':'地表 ')+height(cell.surface)+' ／ 地震基盤 '+height(cell.basement);
+     }).catch(()=>{ /* Keep the local reading if the comparison is unavailable. */ });
    }
  }
  canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
