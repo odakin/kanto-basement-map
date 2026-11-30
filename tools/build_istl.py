@@ -55,8 +55,8 @@ def main(archive, output):
             kind = "mapped"
         elif "start" in span:
             line = substring(line, span["start"], span["end"])
-            kind = "inferred"
-        assert kind in ("mapped", "inferred")
+            kind = "generalized" if path["kind"] == "detailed" else path["kind"]
+        assert kind in ("mapped", "inferred", "generalized")
         coords = [[round(x/91.2+138, 5), round(y/111.2+35, 5)] for x, y in line.coords]
         results.append(dict(kind=kind, source=source, offset=round(offset, 3), coords=coords))
     rows = ",\n".join("  " + json.dumps(record, separators=(",", ":")) for record in results)

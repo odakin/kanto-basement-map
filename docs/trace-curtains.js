@@ -66,8 +66,8 @@ const TraceCurtains=(()=>{
   // Normal MTL / ISTL, optional hypothesis, seismic lower edge, and faint
   // infill between inferred-line dashes. The trace on the terrain stays dashed.
   const red=[182,54,44], blue=[32,59,178];
-  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue,[49,146,157]];
-  const opacity=[0,.53,.53,.28,.9,.18,.18,.17];
+  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue,[49,146,157],red,blue];
+  const opacity=[0,.53,.53,.28,.9,.18,.18,.17,.19,.19];
   function rasterize(panels,layers,showSea,toScreen,width,height,scale,baseDepth,dpr=1){
     const depth=new Float32Array(width*height).fill(-Infinity),ink=new Uint8Array(width*height);
     function triangle(a,b,c,kind,color,seismic){
@@ -95,7 +95,7 @@ const TraceCurtains=(()=>{
       const at=toScreen(a,a.top),ab=toScreen(a,a.bottom),bt=toScreen(b,b.top),bb=toScreen(b,b.bottom);
       // All top/bottom pairs have the same projected x, in orthographic view.
       at[4]=Math.abs(at[1]-ab[1]);bt[4]=Math.abs(bt[1]-bb[1]);ab[4]=bb[4]=0;
-      const color=line==='coast'?7:kind==='hypothesis'?3:line==='istl'?2:1;
+      const color=line==='coast'?7:kind==='generalized'?(line==='istl'?9:8):kind==='hypothesis'?3:line==='istl'?2:1;
       const seismicEdge=panel.seismic&&line!=='coast';
       triangle(at,ab,bt,kind,color,seismicEdge);triangle(ab,bt,bb,kind,color,seismicEdge);
     }

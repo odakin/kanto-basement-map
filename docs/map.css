@@ -212,3 +212,8 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
  .map-head {padding-inline:8px;gap:4px}
  .map-head .scope-control {padding-inline:5px}
 }
+
+.trace-symbol .mtl-mapped {border-top-width:4px}
+.trace-symbol .mtl-inferred {border-top-width:2px}
+.trace-symbol .route-band {height:7px;background:#435b5559;border-radius:2px}
+.structure-tools .mapped-option {border-top:1px solid var(--line);margin-top:5px}

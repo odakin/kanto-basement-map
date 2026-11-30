@@ -7,8 +7,8 @@ GSJ lines lack individual fault names. For a solid span we required local
 directional agreement with the museum route (within 0.65 km), GSJ code 2,
 and a diagnostic rock contact: Cretaceous high-P/T rocks opposite low-P/T
 rocks, mylonitic/plutonic rocks, or appropriate Cretaceous sedimentary units.
-Crossings or ambiguous alternatives did not establish a solid span. Dashed
-spans therefore include generalized routes as well as explicit inferences.
+Crossings or ambiguous alternatives did not establish a solid span. The regional route is kept distinct
+from sources which positively identify an inferred or concealed section.
 """
 import csv
 import io

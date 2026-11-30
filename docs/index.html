@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=tours17">
+  <link rel="stylesheet" href="map.css?v=lines20">
   <script defer src="model.js?v=contours19"></script><script defer src="elevation.js?v=wide"></script>
   <script defer src="kanto-land-rings.js"></script><script defer src="kanto-seismic-base.js?v=surface18"></script>
-  <script defer src="japan.js?v=full18"></script><script defer src="mtl-traces.js"></script><script defer src="istl-traces.js"></script><script defer src="tectonic-lines.js"></script><script defer src="trace-curtains.js?v=3"></script><script defer src="coverage.js?v=shore18"></script><script defer src="map.js?v=coverage19"></script>
+  <script defer src="japan.js?v=full18"></script><script defer src="mtl-traces.js?v=lines20"></script><script defer src="istl-traces.js?v=lines20"></script><script defer src="tectonic-lines.js?v=lines20"></script><script defer src="trace-curtains.js?v=4"></script><script defer src="coverage.js?v=shore18"></script><script defer src="map.js?v=lines20"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -70,7 +70,8 @@
       <span class="guide-key"><i></i>赤い縦の点線は地点直下の基盤まで</span>
       <div class="mtl-map-key" aria-label="構造線の凡例"><span class="trace-id key-mtl"><i></i>中央構造線</span><span class="trace-id key-istl"><i></i>糸魚川―静岡構造線</span>
           <div class="trace-symbol"><i class="mtl-mapped"></i>実線　地質図に明示</div>
-          <div class="trace-symbol"><i class="mtl-inferred"></i>破線　推定・伏在・概略</div>
+          <div class="trace-symbol inferred-key"><i class="mtl-inferred"></i>破線　推定・伏在</div>
+          <div class="trace-symbol generalized-key"><i class="route-band"></i>淡い帯　概略経路</div>
         <span class="trace-symbol hypothesis-key" hidden><i class="mtl-hypothesis"></i>点線　延長の諸説</span>
       </div>
       <p class="curtain-caption" hidden>半透明の帯は地表・海底から基盤への鉛直投影です。<span class="curtain-source-key">関東図の紫の下端は、地震基盤で補った部分です。</span></p>
@@ -99,6 +100,7 @@
       <fieldset class="overlays structure-tools"><legend>構造線の表示</legend>
         <label><span><i class="line-id red-id"></i>中央構造線</span><input type="checkbox" class="km-mtl" checked></label>
         <label><span><i class="line-id blue-id"></i>糸魚川―静岡構造線</span><input type="checkbox" class="km-istl" checked></label>
+        <label class="mapped-option"><span>地質図に明示された区間だけ</span><input type="checkbox" class="km-mapped-only"></label>
         <label class="curtain-option"><span>基盤までカーテンを下ろす</span><input type="checkbox" checked class="km-curtain" aria-describedby="curtain-hint"></label>
         <p class="hint" id="curtain-hint">地表・海底と基盤の両方に値がある区間を鉛直につなぎます。</p>
         <details class="trace-options"><summary>中央構造線の延長仮説</summary>
@@ -126,8 +128,8 @@
 <p>防災科研『関東平野の地下地質構造』（2002年）の図11から、深さ500～4,000 mの等深線を39本読み取りました。格子点を通る8方向の測線で前後に隣り合う等深線があるとき、その間の深さを補間します。閉じた等深線の内側でさらに深さを絞れない部分には、一番内側の線の値を使います。灰色の破線は値のある3点で作れた三角形の外縁です。面につながらない格子点は点で表示します。この範囲は原図からの復元方法によって変わります。復元範囲の外は、陸域・海域ともに防災科研 J-SHIS V4 の地震基盤標高（E29）で補っています。深さを示す色の順序は共通です。出典が変わる外側の面だけ色を淡くし、細い斜線を重ねています。面は同じ格子の辺まで描き、境目に両モデルの標高差を残しています。「範囲外の基盤面を補う」で表示を切り替えられます。地表には国土地理院の標高を使い、その欠測点と海底にはJ-SHISの地表・海底標高（S0）を使います。関東図の陸と海の色は、基盤の深さと独立に、表示中の海岸線に沿って塗り分けます。海岸線は広域図用の概略線です。岸壁や埋立地付近で陸海の色と標高が食い違っても、標高には格子の値を使います。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。薄い青緑のカーテンは、海岸線（標高0 m）をその直下の基盤まで鉛直に下ろした位置の目印です。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
 <div><h2>糸魚川―静岡構造線を読む</h2>
 <p>青線はフォッサマグナ西縁の地質境界です。北端では産総研の5万分の1「糸魚川」図7.2と「小滝」図2.2で、横川断層の実線と伏在線を読み分けました。横切る別の断層でずれる場所は途切れたままです。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10014_2018_D.pdf">「糸魚川」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10019_2010_D.pdf">「小滝」</a></p>
-<p>白馬・大町から諏訪・白州方面の破線は、防災科研研究資料245号の図3.2-2（小坂、1984）を広域用に読み取った概略経路です。この区間の位置は数km単位で見てください。安曇野から塩尻にかけての盆地では新しい堆積層が厚く、境界の位置には異なる解釈があります。<a href="https://www.j-map.bosai.go.jp/j-map/result/tn_245/html/html/3-2.html">防災科研の図と解説</a> ／ <a href="https://cdn.gsj.jp/ld/zfk/zfkdoc/1162/1162.html">産総研の5万分の1地質図幅解説</a></p>
-<p>南部は産総研「南部」図2.1・図11.1をもとに、20万分の1シームレス地質図V2の実在断層と位置・方向を照合できた部分を実線、伏在・概略部分を破線にしました。静岡市街以南と日本海側の未確認延長は図示を止めています。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08079_2014_D.pdf">「南部」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08089_1990_D.pdf">「清水」VIII.1.3</a></p>
+<p>白馬・大町から諏訪・白州方面の淡い青帯は、防災科研研究資料245号の図3.2-2（小坂、1984）を広域用に読み取った概略経路です。この区間の位置は数km単位で見てください。安曇野から塩尻にかけての盆地では新しい堆積層が厚く、境界の位置には異なる解釈があります。<a href="https://www.j-map.bosai.go.jp/j-map/result/tn_245/html/html/3-2.html">防災科研の図と解説</a> ／ <a href="https://cdn.gsj.jp/ld/zfk/zfkdoc/1162/1162.html">産総研の5万分の1地質図幅解説</a></p>
+<p>南部は産総研「南部」図2.1・図11.1をもとに、20万分の1シームレス地質図V2の実在断層と位置・方向を照合できた部分を実線、伏在と読める部分を破線、概略位置を採った部分を淡い帯で示しました。静岡市街以南と日本海側の未確認延長は図示を止めています。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08079_2014_D.pdf">「南部」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08089_1990_D.pdf">「清水」VIII.1.3</a></p>
 <p>カーテンは地表の線を基盤まで真下に下ろす幾何学表示です。推定区間は地表の破線に合わせて帯の濃さを変えています。関東図で地質基盤の値を得られない陸上区間は、防災科研 J-SHIS V4 の地震基盤標高（E29）で帯の下端を補い、紫の縁で区別しています。どちらの値も得られない区間は空白です。「清水」図幅では、糸魚川―静岡構造線の断層面が西へ約25〜70度傾く例が報告されています。</p></div><div><h2>宇都宮の南に見える範囲の端</h2>
 <p>東経139.868度付近では、地質基盤の復元面が原図の北端（北緯36.5度付近）で途切れます。地図の灰色の破線はこの面の外縁です。外側の淡色・斜線の部分はJ-SHISの地震基盤です。二つの面にはそれぞれのモデルの標高を使っています。</p>
 <table class="boundary-table"><caption>同じ経度の近接する格子点。数値は海面下の深さ。</caption>
@@ -136,7 +138,7 @@
 <p>地質基盤は防災科研研究報告（2002年）の図11から復元した値、地震基盤はその格子点を含む J-SHIS V4 の約1 kmメッシュの E29（1 m丸め）です。両者は定義が違います。「同じ視点で J-SHIS の基盤を比較」では範囲の内外を一つのモデルで表示します。<a href="https://nied-repo.bosai.go.jp/records/470">地質基盤の原図</a> ／ <a href="https://www.j-shis.bosai.go.jp/map/dstrctmap-v4/">J-SHIS V4</a></p></div>
 <div><h2>地質境界としての中央構造線</h2>
 <p>博物館の中央構造線マップで地質境界の経路をたどり、産総研の20万分の1日本シームレス地質図V2（2026年5月10日版）の断層線と両側の岩石を照合しました。どの断層線が中央構造線に対応するかは、この地図で二つの資料を照合した結果です。地質境界と現在の活断層が別々に走る場所があります。<a href="https://mtl-muse.com/mtl/aboutmtl/whereismtl/">大鹿村中央構造線博物館の区間別解説・地図</a> ／ <a href="https://gbank.gsj.jp/seamless/use.html">産総研地質調査総合センターの地質図（加工して使用）</a></p>
-<p><strong>実線</strong>は、博物館の経路に沿い、産総研が「実在断層」と図示し、両側の岩石の組合せも地質境界を支持する部分です。<strong>破線</strong>は伏在・推定断層、または博物館の概略経路で補った部分です。破線の中にも露頭で位置が分かる地点があります。どちらも広域図の精度です。諏訪盆地の横ずれと比企丘陵の原図の疑問符には間を空けています。</p>
+<p><strong>実線</strong>は、博物館の経路に沿い、産総研が「実在断層」と図示し、両側の岩石の組合せも地質境界を支持する部分です。<strong>破線</strong>は資料が推定・伏在とする区間です。<strong>淡い帯</strong>は広域資料などから採った概略経路です。帯の太さは画面上の記号です。概略経路にも位置の分かる露頭があります。諏訪盆地の横ずれと比企丘陵の原図の疑問符には間を空けています。</p>
 <p>九州の大分―熊本・臼杵―八代方面、関東東部の大洗・鹿島・九十九里方面への延長には異なる解釈があります。「延長の諸説」で博物館が紹介する候補を点線で表示します。<a href="https://www.gsj.jp/hazards/earthquake/kumamoto2016/kumamoto20160513-2.html">九州への延長に関する産総研の解説</a></p>
 <p>関東平野では地質学雑誌（2006年）の図1の推定地表位置を優先しました。「底だけ」では各線の水平位置を基盤面に鉛直投影しています。断層面の傾斜によって、実際の交線はずれることがあります。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">松伏SK-1坑井の研究・図1</a></p>
 <p><strong>岩槻</strong>では地下約3.5 kmの岩石から、その深さで中央構造線が坑井の南側500 m以内を通ると推定されています。<strong>松伏</strong>では地下約2 kmで、坑井の南側0.5〜1.5 kmと推定されています。丸印は選んだ面の坑井位置です。地表と底を重ねると、点線が坑井から直下の基盤面までを結びます。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_53/_article/-char/ja">岩槻の論文</a>・<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">松伏の論文</a></p></div><div><h2>全国図が示す基盤</h2>

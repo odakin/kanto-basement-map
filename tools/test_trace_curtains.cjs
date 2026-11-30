@@ -53,6 +53,19 @@ assert.deepEqual(render(parts,{mtl:true}).ink.filter(Boolean).length,0);
 assert.equal(render(seaParts,{istl:true},false).ink.filter(Boolean).length,0);
 assert.equal(render(parts,{istl:true},true,100).ink.filter(Boolean).length,0);
 assert.equal(TectonicLines.visible({line:'mtl',kind:'hypothesis'},{mtl:true,hypotheses:false}),false);
+const route={...segment,x:0,y:0,vx:30,vy:0,length:30,invLength2:1/900,along:0};
+const mapped={...route,kind:'mapped'},generalized={...route,kind:'generalized'};
+const only={istl:true,mappedOnly:true};
+for(let x=1;x<30;x++){
+  const solid=TectonicLines.mark([mapped],x,0,1,only);
+  assert.deepEqual(Array.from(solid),[32,59,178]);
+  assert.deepEqual(TectonicLines.mark([mapped,route,generalized],x,0,1,{istl:true}),solid);
+}
+assert.equal(TectonicLines.mark([route],10,0,1,{istl:true}),null);
+assert.ok(TectonicLines.mark([generalized],10,0,1,{istl:true})[3]<.5);
+assert.equal(TectonicLines.mark([generalized,route],4,0,1,only),null);
+assert.ok(render(parts.map(p=>({...p,kind:'generalized'}))).ink.includes(9));
+assert.ok(render(parts.map(p=>({...p,kind:'generalized'})),only).ink.every(v=>v===0));
 // Shoreline rings are disjoint, start at sea level even without a DEM, and
 // end at the same primary or fallback triangle as the visible basement.
 const rings=[[[0,.5],[0,.5],[1,.5]],[[1.5,.5],[2,.5]]];

@@ -31,7 +31,7 @@ const TectonicLines=(()=>{
     function index(scale){
       // A minimum screen width keeps the line visible at the Japan overview.
       // Reuse the same buckets while panning or zooming within a scale band.
-      const margin=2**Math.ceil(Math.log2(2.5/scale));
+      const margin=2**Math.ceil(Math.log2(4/scale));
       if(band===margin)return cells;
       band=margin;cells.clear();
       for(const s of segments){
@@ -50,8 +50,15 @@ const TectonicLines=(()=>{
     return {index,segments};
   }
   const red=[182,54,44],blue=[32,59,178],plum=[127,55,101],halo=[255,245,224];
+  const bands={mtl:[...red,.36],istl:[...blue,.36]};
+  const styles={
+    mapped:{core:2.2,edge:2.9,priority:4},
+    inferred:{core:1.25,edge:1.95,priority:3},
+    hypothesis:{core:1.15,edge:1.8,priority:2},
+    generalized:{core:3.7,edge:3.7,priority:1}
+  };
   function visible(s,layers){
-    return layers[s.line] && (s.kind!=='hypothesis'||layers.hypotheses);
+    return layers[s.line] && (!layers.mappedOnly||s.kind==='mapped') && (s.kind!=='hypothesis'||layers.hypotheses);
   }
   function inkAt(kind,phase){
     if(kind==='inferred')return phase%14<8;
@@ -60,17 +67,19 @@ const TectonicLines=(()=>{
   }
   function color(s){return s.line==='istl'?blue:s.kind==='hypothesis'?plum:red;}
   function mark(segments,x,y,scale,layers){
-    let best=2.35**2/(scale*scale),nearest,along=0;
+    let best=Infinity,priority=0,ink=null;
     for(const s of segments){
       if(!visible(s,layers))continue;
       const t=Math.min(1,Math.max(0,((x-s.x)*s.vx+(y-s.y)*s.vy)*s.invLength2));
-      const rx=x-s.x-t*s.vx,ry=y-s.y-t*s.vy,dist=rx*rx+ry*ry;
-      if(dist<=best){best=dist;nearest=s;along=s.along+t*s.length;}
+      const rx=x-s.x-t*s.vx,ry=y-s.y-t*s.vy,dist=(rx*rx+ry*ry)*scale*scale;
+      const style=styles[s.kind];
+      if(dist>style.edge**2||!inkAt(s.kind,(s.along+t*s.length)*scale))continue;
+      const core=dist<=style.core**2,rank=core?style.priority:0;
+      if(rank<priority||(rank===priority&&dist>=best))continue;
+      priority=rank;best=dist;
+      ink=s.kind==='generalized'?bands[s.line]:core?color(s):halo;
     }
-    if(!nearest)return null;
-    const d=Math.sqrt(best)*scale,phase=along*scale;
-    if(!inkAt(nearest.kind,phase))return null;
-    return d>1.55?halo:color(nearest);
+    return ink;
   }
   // Each stop is a geographic bounding box; the view fits both desktop and phone.
   const stops=[
