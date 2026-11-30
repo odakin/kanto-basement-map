@@ -43,7 +43,6 @@
  const mappedOnly=root.querySelector('.km-mapped-only');
  const alternatives=root.querySelector('.km-hypotheses'),traceKey=root.querySelector('.mtl-map-key'),hypothesisKey=root.querySelector('.hypothesis-key');
  const istl=root.querySelector('.km-istl'),curtain=root.querySelector('.km-curtain');
- const curtainSourceKey=root.querySelector('.curtain-source-key');
  const curtainCaption=root.querySelector('.curtain-caption'),curtainHint=root.querySelector('#curtain-hint');
  const mtlColorKey=root.querySelector('.key-mtl'),istlColorKey=root.querySelector('.key-istl');
  const fault=root.querySelector('.km-mtl'), faultKey=root.querySelector('.tect-key');
@@ -292,14 +291,13 @@
   const showCoastCurtain=coastCurtain.checked&&!coastCurtain.disabled;
   root.querySelector('.coast-curtain-key').hidden=!showCoastCurtain||Math.abs(ct)<=.0001;
   const faultCells=hasLines?traceGeometry.index(scale):null;
-  curtainCaption.hidden=!showCurtain;curtainSourceKey.hidden=data.national;
+  curtainCaption.hidden=!showCurtain;
   curtain.disabled=!hasLines;
   curtainHint.textContent=!hasLines?'構造線を選ぶと使えます。':curtain.checked&&!basementVisible?'「重ねる」か「底だけ」でカーテンが見えます。':'地表・海底と基盤がそろう区間を鉛直につなぎます。';
   const img=ctx.createImageData(W,H),pixels=img.data;
   const baseZ=new Float32Array(W*H).fill(-Infinity);
   const landZ=new Float32Array(W*H).fill(-Infinity);
   const exteriorPixel=fillExterior?new Uint8Array(W*H):null;
-  const gridKm=[5,10,25,50,100,250,500,1000].find(k=>k*scale*Math.max(.2,Math.abs(st))>=26)??1000;
   function drawMesh(isLand,values,nodes,triangles,zbuffer,output,outer=false){
    const normal=isLand?groundNormal:outer?outerNormal:baseNormal;
    for(const k of nodes){
@@ -338,11 +336,7 @@
     if(isLand){
      const elev=-dep*10;
      rgb=offshore?seabedColors[clamp(Math.round(-elev),0,seabedColors.length-1)]:elev<100?[218,192,138]:elev<350?[191,179,128]:[157,159,113];
-     const dist=Math.min(Math.abs(mapX-gridKm*Math.round(mapX/gridKm)),Math.abs(mapY-gridKm*Math.round(mapY/gridKm)));
-     const grid=Math.max(0,1-dist*scale/0.85);
-     lit*=1-(offshore?.26:.20)*grid;
-     // Ground opacity is independent of the subsurface survey footprint.
-     opacity=both?(offshore?.38+.12*grid:.27+.13*grid):1;
+     opacity=both?(offshore?.38:.27):1;
     }else{
      if(dep>4&&gradient>.045)lit*=1-.26*clamp(1-rem/(gradient*.68+.01),0,1);
      rgb=table[clamp(Math.round(dep),0,400)];

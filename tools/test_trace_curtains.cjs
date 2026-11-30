@@ -43,12 +43,25 @@ const ocean=[1,1,1,1,1,1],seaParts=panels(ground,base,flags,ocean);
 function render(list,layers={istl:true},sea=true,front=-Infinity){
   return TraceCurtains.rasterize(list,layers,sea,screen,width,height,18,new Float32Array(width*height).fill(front));
 }
-const dashed=render(parts).ink.filter(color=>color===2).length;
-assert.ok(render(parts).ink.includes(6));
-assert.ok(render(supplemented).ink.includes(4));
-const solid=render(parts.map(p=>({...p,kind:'mapped'}))).ink.filter(Boolean).length;
-assert.ok(solid>dashed&&dashed>0);
-assert.ok(render(parts).ink.every(color=>color===0||color===2||color===6));
+// Confidence classes affect surface strokes, while all visible panels of a
+// given fault share one continuous material, including seismic lower edges.
+for(const [line,rgb] of [['mtl',[182,54,44]],['istl',[32,59,178]]]){
+  const layers={[line]:true,hypotheses:true};
+  const panelsOf=kind=>supplemented.map(p=>({...p,line,kind}));
+  const mappedWall=render(panelsOf('mapped'),layers);
+  const pos=mappedWall.ink.findIndex(Boolean);
+  assert.ok(pos>=0&&new Set(mappedWall.ink.filter(Boolean)).size===1);
+  for(const kind of ['mapped','inferred','generalized','hypothesis']){
+    const wall=render(panelsOf(kind),layers);
+    assert.deepEqual(wall.ink,mappedWall.ink);
+    assert.deepEqual(wall.depth,mappedWall.depth);
+    const pixels=new Uint8ClampedArray(4*width*height);
+    TraceCurtains.put(pixels,wall,pos);
+    assert.deepEqual(Array.from(pixels.slice(4*pos,4*pos+4)),[...rgb,Math.round(255*.42)]);
+    assert.ok(Math.abs(TraceCurtains.transmission(wall,pos,-Infinity)-.58)<1e-9);
+  }
+  assert.ok(render(panelsOf('hypothesis'),{[line]:true}).ink.every(v=>v===0));
+}
 assert.deepEqual(render(parts,{mtl:true}).ink.filter(Boolean).length,0);
 assert.equal(render(seaParts,{istl:true},false).ink.filter(Boolean).length,0);
 assert.equal(render(parts,{istl:true},true,100).ink.filter(Boolean).length,0);
@@ -65,7 +78,6 @@ assert.equal(TectonicLines.mark([route],10,0,1,{istl:true}),null);
 for(const x of [3,14.5])assert.deepEqual(Array.from(TectonicLines.mark([generalized],x,0,1,{istl:true})),[32,59,178]);
 for(const x of [11,18])assert.equal(TectonicLines.mark([generalized],x,0,1,{istl:true}),null);
 assert.equal(TectonicLines.mark([generalized,route],4,0,1,only),null);
-assert.ok(render(parts.map(p=>({...p,kind:'generalized'}))).ink.includes(9));
 assert.ok(render(parts.map(p=>({...p,kind:'generalized'})),only).ink.every(v=>v===0));
 // Shoreline rings are disjoint, start at sea level even without a DEM, and
 // end at the same primary or fallback triangle as the visible basement.
@@ -79,7 +91,7 @@ for(const p of shoreParts)for(const v of [p.a,p.b]){
   assert.ok(Math.abs(v.bottom-(p.seismic?-.5-.2*v.x:-1.1-.1*v.x))<1e-8);
 }
 const coastInk=render(shoreParts,{coast:true,exterior:true}).ink;
-assert.ok(coastInk.includes(7)&&coastInk.includes(10)&&coastInk.every(v=>v===0||v===7||v===10||v===11));
+assert.ok(coastInk.includes(3)&&coastInk.includes(4)&&coastInk.every(v=>v===0||v===3||v===4||v===5));
 assert.ok(render(shoreParts,{coast:true,exterior:false}).ink.filter(Boolean).length<coastInk.filter(Boolean).length);
 assert.ok(render(shoreParts,{coast:true},true,100).ink.every(v=>v===0));
 assert.equal(shore(base.map(()=>-20)).length,0);

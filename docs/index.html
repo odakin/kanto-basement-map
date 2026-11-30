@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=surfaces25">
+  <link rel="stylesheet" href="map.css?v=curtains30">
   <script defer src="model.js?v=ageo23"></script><script defer src="elevation.js?v=wide"></script>
   <script defer src="kanto-land-rings.js"></script><script defer src="kanto-seismic-base.js?v=surface18"></script>
-  <script defer src="summits.js"></script><script defer src="japan-cities.js"></script><script defer src="japan.js?v=views21"></script><script defer src="mtl-traces.js?v=lines20"></script><script defer src="istl-traces.js?v=lines20"></script><script defer src="tectonic-lines.js?v=views21"></script><script defer src="trace-curtains.js?v=coast24"></script><script defer src="coverage.js?v=joins22"></script><script defer src="depth-guides.js?v=feet29"></script><script defer src="map.js?v=presets28"></script>
+  <script defer src="summits.js"></script><script defer src="japan-cities.js"></script><script defer src="japan.js?v=views21"></script><script defer src="mtl-traces.js?v=lines20"></script><script defer src="istl-traces.js?v=lines20"></script><script defer src="tectonic-lines.js?v=views21"></script><script defer src="trace-curtains.js?v=uniform30"></script><script defer src="coverage.js?v=joins22"></script><script defer src="depth-guides.js?v=feet29"></script><script defer src="map.js?v=curtains30"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -77,7 +77,7 @@
           <div class="trace-symbol generalized-key"><i class="route-dashdot"></i>一点鎖線　概略経路</div>
         <span class="trace-symbol hypothesis-key" hidden><i class="mtl-hypothesis"></i>点線　延長の諸説</span>
       </div>
-      <p class="curtain-caption" hidden>半透明の帯は地表・海底から基盤への鉛直投影です。<span class="curtain-source-key">関東図の紫の下端は、地震基盤で補った部分です。</span></p>
+      <p class="curtain-caption" hidden>赤いカーテンは中央構造線、青いカーテンは糸魚川―静岡構造線を、地表・海底から基盤に鉛直投影したものです。</p>
       <p class="inspect-info" role="status" hidden></p>
       <div class="map-commands"><p class="map-tip" id="gesture-help">ドラッグで回転</p><button type="button" class="compare-here" hidden>同じ視点で J-SHIS の基盤を比較</button></div>
     </section>
@@ -133,7 +133,7 @@
 <p>青線はフォッサマグナ西縁の地質境界です。北端では産総研の5万分の1「糸魚川」図7.2と「小滝」図2.2で、横川断層の実線と伏在線を読み分けました。横切る別の断層でずれる場所は途切れたままです。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10014_2018_D.pdf">「糸魚川」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10019_2010_D.pdf">「小滝」</a></p>
 <p>白馬・大町から諏訪・白州方面の青い一点鎖線は、防災科研研究資料245号の図3.2-2（小坂、1984）を広域用に読み取った概略経路です。この区間の位置は数km単位で見てください。安曇野から塩尻にかけての盆地では新しい堆積層が厚く、境界の位置には異なる解釈があります。<a href="https://www.j-map.bosai.go.jp/j-map/result/tn_245/html/html/3-2.html">防災科研の図と解説</a> ／ <a href="https://cdn.gsj.jp/ld/zfk/zfkdoc/1162/1162.html">産総研の5万分の1地質図幅解説</a></p>
 <p>南部は産総研「南部」図2.1・図11.1をもとに、20万分の1シームレス地質図V2の実在断層と位置・方向を照合できた部分を実線、伏在と読める部分を破線、概略位置を採った部分を一点鎖線で示しました。静岡市街以南と日本海側の未確認延長は図示を止めています。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08079_2014_D.pdf">「南部」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08089_1990_D.pdf">「清水」VIII.1.3</a></p>
-<p>カーテンは地表の線を基盤まで真下に下ろす幾何学表示です。推定区間は地表の破線に合わせて帯の濃さを変えています。関東図で地質基盤の値を得られない陸上区間は、防災科研 J-SHIS V4 の地震基盤標高（E29）で帯の下端を補い、紫の縁で区別しています。どちらの値も得られない区間は空白です。「清水」図幅では、糸魚川―静岡構造線の断層面が西へ約25〜70度傾く例が報告されています。</p></div><div><h2>宇都宮の南に見える範囲の端</h2>
+<p>カーテンは地表の線を基盤まで真下に下ろす幾何学表示です。カーテンは構造線ごとに同じ色と濃さで表示し、位置の確かさは地図面の線種で示します。関東図で地質基盤の値を得られない陸上区間は、防災科研 J-SHIS V4 の地震基盤標高（E29）で帯の下端を補います。どちらの値も得られない区間は空白です。「清水」図幅では、糸魚川―静岡構造線の断層面が西へ約25〜70度傾く例が報告されています。</p></div><div><h2>宇都宮の南に見える範囲の端</h2>
 <p>東経139.868度付近では、地質基盤の復元面が原図の北端（北緯36.5度付近）で途切れます。地図の灰色の破線はこの面の外縁です。外側の淡色・斜線の部分はJ-SHISの地震基盤です。二つの面にはそれぞれのモデルの標高を使っています。</p>
 <table class="boundary-table"><caption>同じ経度の近接する格子点。数値は海面下の深さ。</caption>
 <thead><tr><th scope="col">北緯</th><th scope="col">先新第三系の上面</th><th scope="col">J-SHIS 地震基盤</th></tr></thead>

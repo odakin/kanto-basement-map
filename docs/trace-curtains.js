@@ -67,14 +67,14 @@ const TraceCurtains=(()=>{
     }
     return result;
   }
-  // Normal MTL / ISTL, optional hypothesis, seismic lower edge, and faint
-  // infill between inferred-line dashes. The trace on the terrain stays dashed.
-  const red=[182,54,44], blue=[32,59,178];
-  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue,[16,121,140],red,blue,[12,93,108],[12,99,113]];
-  const opacity=[0,.53,.53,.28,.9,.18,.18,.37,.19,.19,.78,.65];
+  const coastFace=3,coastHem=4,coastRib=5;
+  const faceInk={mtl:1,istl:2,coast:coastFace};
+  const colors=[null,[182,54,44],[32,59,178],[16,121,140],[12,93,108],[12,99,113]];
+  const traceOpacity=.42;
+  const opacity=[0,traceOpacity,traceOpacity,.37,.78,.65];
   function rasterize(panels,layers,showSea,toScreen,width,height,scale,baseDepth,dpr=1){
     const depth=new Float32Array(width*height).fill(-Infinity),ink=new Uint8Array(width*height);
-    function triangle(a,b,c,kind,color,seismic){
+    function triangle(a,b,c,color){
       const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;
       if(Math.abs(det)<1e-6)return;
       const left=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),right=Math.min(width-1,Math.ceil(Math.max(a[0],b[0],c[0])));
@@ -84,26 +84,25 @@ const TraceCurtains=(()=>{
         if(u<0||v<0||u+v>1)continue;
         const i=y*width+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
         if(z<=baseDepth[i]||z<=depth[i])continue;
-        const phase=scale*(a[3]+u*(b[3]-a[3])+v*(c[3]-a[3]));
-        const strong=kind==='generalized'||TectonicLines.inkAt(kind,phase);
-        if(!strong&&kind!=='inferred')continue;
-        const aboveBase=a[4]+u*(b[4]-a[4])+v*(c[4]-a[4]);
-        depth[i]=z;
-        if(color===7&&aboveBase<1.6*dpr)ink[i]=10;
-        else if(color===7&&phase%30<1.5)ink[i]=11;
-        else ink[i]=!strong?color+4:seismic&&aboveBase<1.4*dpr?4:color;
+        depth[i]=z;ink[i]=color;
+        if(color===coastFace){
+          const aboveBase=a[4]+u*(b[4]-a[4])+v*(c[4]-a[4]);
+          const phase=scale*(a[3]+u*(b[3]-a[3])+v*(c[3]-a[3]));
+          if(aboveBase<1.6*dpr)ink[i]=coastHem;
+          else if(phase%30<1.5)ink[i]=coastRib;
+        }
       }
     }
     for(const panel of panels){
       if(!TectonicLines.visible(panel,layers)||(panel.sea&&!showSea))continue;
       if(panel.line==='coast'&&panel.seismic&&!layers.exterior)continue;
-      const {a,b,kind,line}=panel;
+      const {a,b,line}=panel;
       const at=toScreen(a,a.top),ab=toScreen(a,a.bottom),bt=toScreen(b,b.top),bb=toScreen(b,b.bottom);
-      // All top/bottom pairs have the same projected x, in orthographic view.
-      at[4]=Math.abs(at[1]-ab[1]);bt[4]=Math.abs(bt[1]-bb[1]);ab[4]=bb[4]=0;
-      const color=line==='coast'?7:kind==='generalized'?(line==='istl'?9:8):kind==='hypothesis'?3:line==='istl'?2:1;
-      const seismicEdge=panel.seismic&&line!=='coast';
-      triangle(at,ab,bt,kind,color,seismicEdge);triangle(ab,bt,bb,kind,color,seismicEdge);
+      if(line==='coast'){
+        // The vertical screen distance determines the width of the coastal hem.
+        at[4]=Math.abs(at[1]-ab[1]);bt[4]=Math.abs(bt[1]-bb[1]);ab[4]=bb[4]=0;
+      }
+      triangle(at,ab,bt,faceInk[line]);triangle(ab,bt,bb,faceInk[line]);
     }
     return {depth,ink};
   }
