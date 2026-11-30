@@ -3,17 +3,10 @@
 const JapanAtlas = (() => {
   const missing = -32768;
   const kmDegree = Math.PI * 6371.0088 / 180;
-  const cities = [
-    ['札幌',141.338,43.077],['釧路',144.375,42.975],['青森',140.710,40.825],
-    ['仙台',140.870,38.268],['新潟',139.040,37.920],['東京',139.749,35.687],
-    ['富山',137.230,36.700],['名古屋',136.913,35.157],
-    ['大阪',135.50,34.68],['広島',132.441,34.390],['高松',134.045,34.345],
-    ['福岡',130.408,33.597],['鹿児島',130.561,31.586],['那覇',127.673,26.207],
-    ['石垣',124.16,24.34]
-  ];
+  const cities = japanCities;
   const coarseTiles=new Map(),fineTiles=new Map(),inFlight=new Map(),finished=new Set(),retryAfter=new Map();
   globalThis.japanDetail=Object.create(null);
-  let loading,bounds,coverage,rings,groups,revision=0;
+  let loading,bounds,coverage,rings,outline,groups,revision=0;
   async function decodeTiles(encoded,stride,destination){
     let bytes;
     if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(encoded);
@@ -71,6 +64,7 @@ const JapanAtlas = (() => {
     const bundle = globalThis.japanMeshBundle;
     await decodeTiles(bundle.tiles,4,coarseTiles);
     bounds=bundle.bounds;coverage=bundle.coverage;groups=new Set(bundle.groups);
+    outline=bundle.coast.flat().filter(([x,y])=>x>=bounds[0]-.1&&x<=bounds[2]+.1&&y>=bounds[1]-.1&&y<=bounds[3]+.1);
     rings = bundle.coast.map(points => {
       const xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
       return {points,bbox:[Math.min(...xs),Math.min(...ys),Math.max(...xs),Math.max(...ys)]};
@@ -123,7 +117,7 @@ const JapanAtlas = (() => {
       if(segment.length>1)coast.push(segment);
     }
     const places=cities.filter(([,x,y])=>x>=west&&x<=east&&y>=south&&y<=north)
-      .map(([name,x,y])=>[name,...project([x,y])]);
+      .map(([name,x,y,tier])=>[name,...project([x,y]),tier]).sort((a,b)=>a[3]-b[3]||Number(b[0]==='東京')-Number(a[0]==='東京'));
     return {w,h,ne:[width/2,height/2],sw:[-width/2,-height/2],depth,elevation,marine,places,coast,revision,
       wells:[],fault:[],national:true,extent,stride,center:[lon,lat],kx,ky:kmDegree,missing};
   }
@@ -141,6 +135,13 @@ const JapanAtlas = (() => {
     });
     return model(extent,stride);
   }
-  return {load,windowFor,cellAt,cities,get bounds(){return bounds;}};
+  function coarseHeights(lon,lat){
+    const gx=Math.floor((lon-100)*80),gy=Math.floor(lat*120);
+    const tile=coarseTiles.get(Math.floor(gx/80)+100*Math.floor(gy/80));
+    const i=2*(Math.floor(gy%80/4)*20+Math.floor(gx%80/4));
+    if(!tile||tile.values[i]===missing)return [0,0];
+    return [tile.values[i]/1000,tile.values[i+1]/1000];
+  }
+  return {load,windowFor,cellAt,cities,coarseHeights,get outline(){return outline;},get bounds(){return bounds;}};
 
 })();

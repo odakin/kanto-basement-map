@@ -50,12 +50,11 @@ const TectonicLines=(()=>{
     return {index,segments};
   }
   const red=[182,54,44],blue=[32,59,178],plum=[127,55,101],halo=[255,245,224];
-  const bands={mtl:[...red,.36],istl:[...blue,.36]};
   const styles={
     mapped:{core:2.2,edge:2.9,priority:4},
     inferred:{core:1.25,edge:1.95,priority:3},
     hypothesis:{core:1.15,edge:1.8,priority:2},
-    generalized:{core:3.7,edge:3.7,priority:1}
+    generalized:{core:1.35,edge:2.05,priority:1}
   };
   function visible(s,layers){
     return layers[s.line] && (!layers.mappedOnly||s.kind==='mapped') && (s.kind!=='hypothesis'||layers.hypotheses);
@@ -63,6 +62,7 @@ const TectonicLines=(()=>{
   function inkAt(kind,phase){
     if(kind==='inferred')return phase%14<8;
     if(kind==='hypothesis')return phase%8<3;
+    if(kind==='generalized'){const p=phase%21;return p<10||(p>=14&&p<16.5);}
     return true;
   }
   function color(s){return s.line==='istl'?blue:s.kind==='hypothesis'?plum:red;}
@@ -77,7 +77,7 @@ const TectonicLines=(()=>{
       const core=dist<=style.core**2,rank=core?style.priority:0;
       if(rank<priority||(rank===priority&&dist>=best))continue;
       priority=rank;best=dist;
-      ink=s.kind==='generalized'?bands[s.line]:core?color(s):halo;
+      ink=core?color(s):halo;
     }
     return ink;
   }
@@ -97,5 +97,8 @@ const TectonicLines=(()=>{
     ['istl:hayakawa','白州・早川・南部',[138.19,35.23,138.57,35.87]],
     ['istl:shizuoka','十枚山・竜爪山・静岡',[138.25,34.93,138.53,35.34]]
   ].map(([key,label,box])=>({key,label,box,line:key.split(':')[0]}));
-  return {forGrid,mark,visible,inkAt,color,projectWells,stops};
+  function locations(line,hypotheses){
+    return traces.filter(s=>s.line===line&&(hypotheses||s.kind!=='hypothesis')).flatMap(s=>s.coords);
+  }
+  return {forGrid,mark,visible,inkAt,color,projectWells,stops,locations};
 })();

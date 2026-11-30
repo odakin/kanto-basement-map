@@ -215,5 +215,5 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 
 .trace-symbol .mtl-mapped {border-top-width:4px}
 .trace-symbol .mtl-inferred {border-top-width:2px}
-.trace-symbol .route-band {height:7px;background:#435b5559;border-radius:2px}
+.trace-symbol .route-dashdot {height:3px;width:35px;background:repeating-linear-gradient(to right,#41564e 0 10px,transparent 10px 14px,#41564e 14px 16.5px,transparent 16.5px 21px)}
 .structure-tools .mapped-option {border-top:1px solid var(--line);margin-top:5px}

@@ -81,7 +81,7 @@ const TraceCurtains=(()=>{
         const i=y*width+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
         if(z<=baseDepth[i]||z<=depth[i])continue;
         const phase=scale*(a[3]+u*(b[3]-a[3])+v*(c[3]-a[3]));
-        const strong=TectonicLines.inkAt(kind,phase);
+        const strong=kind==='generalized'||TectonicLines.inkAt(kind,phase);
         if(!strong&&kind!=='inferred')continue;
         const aboveBase=a[4]+u*(b[4]-a[4])+v*(c[4]-a[4]);
         depth[i]=z;

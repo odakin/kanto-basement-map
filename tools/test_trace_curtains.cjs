@@ -62,7 +62,8 @@ for(let x=1;x<30;x++){
   assert.deepEqual(TectonicLines.mark([mapped,route,generalized],x,0,1,{istl:true}),solid);
 }
 assert.equal(TectonicLines.mark([route],10,0,1,{istl:true}),null);
-assert.ok(TectonicLines.mark([generalized],10,0,1,{istl:true})[3]<.5);
+for(const x of [3,14.5])assert.deepEqual(Array.from(TectonicLines.mark([generalized],x,0,1,{istl:true})),[32,59,178]);
+for(const x of [11,18])assert.equal(TectonicLines.mark([generalized],x,0,1,{istl:true}),null);
 assert.equal(TectonicLines.mark([generalized,route],4,0,1,only),null);
 assert.ok(render(parts.map(p=>({...p,kind:'generalized'}))).ink.includes(9));
 assert.ok(render(parts.map(p=>({...p,kind:'generalized'})),only).ink.every(v=>v===0));
