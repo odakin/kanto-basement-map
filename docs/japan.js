@@ -33,7 +33,7 @@ const JapanAtlas = (() => {
     if(inFlight.has(group))return inFlight.get(group);
     const pending=new Promise(resolve=>{
       const script=document.createElement('script');
-      script.src='mesh/'+group+'.js?v=coast1';
+      script.src='mesh/'+group+'.js?v=full18';
       const done=()=>{inFlight.delete(group);delete globalThis.japanDetail[group];script.remove();resolve();};
       const fail=()=>{retryAfter.set(group,Date.now()+10000);done();};
       script.onerror=fail;
@@ -60,7 +60,7 @@ const JapanAtlas = (() => {
     if (globalThis.japanMeshBundle) return Promise.resolve();
     return new Promise((resolve,reject) => {
       const script = document.createElement('script');
-      script.src = 'japan-data.js?v=coast1';
+      script.src = 'japan-data.js?v=full18';
       script.onload = resolve;
       script.onerror = () => { script.remove(); reject(new Error('全国データを取得できませんでした。')); };
       document.head.append(script);
@@ -92,7 +92,7 @@ const JapanAtlas = (() => {
     const project=([x,y])=>[(x-lon)*kx,(y-lat)*kmDegree];
     const width=(east-west)*kx, height=(north-south)*kmDegree;
     const w=Math.round((x1-x0)/stride)+1, h=Math.round((y1-y0)/stride)+1;
-    const depth = new Int16Array(w*h).fill(missing), elevation = new Int16Array(w*h).fill(missing);
+    const depth = new Float32Array(w*h).fill(missing), elevation = new Int16Array(w*h).fill(missing);
     const marine=new Uint8Array(w*h);
     if(stride<4){
       for(let tx=Math.floor(x0/320);tx<=Math.floor(x1/320);tx++)
@@ -107,7 +107,7 @@ const JapanAtlas = (() => {
         const unit=fine?1:4, ix=Math.floor((gx%80)/unit),iy=Math.floor((gy%80)/unit);
         const index=iy*(80/unit)+ix,offset=index*2;
         if(tile.values[offset]===missing)continue;
-        elevation[j*w+i]=tile.values[offset];depth[j*w+i]=Math.round(-tile.values[offset+1]/10);
+        elevation[j*w+i]=tile.values[offset];depth[j*w+i]=-tile.values[offset+1]/10;
         marine[j*w+i]=(tile.marine[index>>3]>>(index&7))&1;
       }
     }

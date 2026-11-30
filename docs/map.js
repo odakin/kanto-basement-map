@@ -88,14 +88,16 @@
  function createRenderer(data,heights){
  const {w,h,sw,ne,depth}=data;
  const dx=(ne[0]-sw[0])/(w-1),dy=(ne[1]-sw[1])/(h-1);
- const zone=new Int16Array(depth),xpos=new Float32Array(w*h),ypos=new Float32Array(w*h);
+ const zone=data.national?depth:new Int16Array(depth),xpos=new Float32Array(w*h),ypos=new Float32Array(w*h);
  const missing=data.missing??-1;
  const elevation=Int16Array.from(heights),marine=data.marine??new Uint8Array(w*h);
+ const shore=data.national?null:CoverageEdge.shoreline(data,kantoLandRings);
  if(!data.national){
-   for(let i=0;i<kantoOffshore.length;i+=3){
-     const k=kantoOffshore[i];
-     if(elevation[k]!==-32768 && elevation[k]>1)continue;
-     marine[k]=1;elevation[k]=kantoOffshore[i+1];
+   for(let j=0;j<h;j++)for(let i=0;i<w;i++){
+     const k=j*w+i,x=clamp(sw[0]+i*dx,sw[0]+1e-6,ne[0]-1e-6),y=clamp(sw[1]+j*dy,sw[1]+1e-6,ne[1]-1e-6);
+     marine[k]=Number(shore.isSea(x,y,Math.min(j,h-2)));
+     const surface=kantoSeismicSurface[k];
+     if(surface!==-32768&&(marine[k]||elevation[k]===-32768))elevation[k]=surface;
    }
  }
  const fallback=data.national?null:kantoSeismicBase;
@@ -107,6 +109,8 @@
    if(zone[k]!==missing)valid.push(k);
  }
  const geologicalEdges=data.national?null:CoverageEdge.segments(faces,null,xpos,ypos);
+ const meshNodes=geologicalEdges?new Set(faces):null;
+ const isolated=meshNodes?valid.filter(k=>!meshNodes.has(k)):[];
  // Map samples and well symbols share the same two triangles as the terrain.
  function sampleGrid(x,y,grid,missing){
    const u=(x-sw[0])/dx, v=(y-sw[1])/dy;
@@ -253,8 +257,9 @@
    }
    for(let f=0;f<triangles.length;f+=3){
    const a=triangles[f],b=triangles[f+1],c=triangles[f+2];
-   const offshore=marine[a]+marine[b]+marine[c]>=2;
-   if(offshore&&!sea.checked)continue;
+   const cell=b===a+1?a:a-1,row=Math.floor(cell/w);
+   const waterClass=shore?shore.cells[cell]:Number(marine[a]+marine[b]+marine[c]>=2);
+   if(waterClass===1&&!sea.checked)continue;
    const ax=screenX[a],ay=screenY[a],ux=screenX[b]-ax,uy=screenY[b]-ay,vx=screenX[c]-ax,vy=screenY[c]-ay;
    if((ax<0&&screenX[b]<0&&screenX[c]<0)||(ax>W&&screenX[b]>W&&screenX[c]>W)||
       (ay<0&&screenY[b]<0&&screenY[c]<0)||(ay>H&&screenY[b]>H&&screenY[c]>H))continue;
@@ -263,18 +268,19 @@
    const y0=clamp(Math.floor(Math.min(ay,ay+uy,ay+vy)),0,H-1),y1=clamp(Math.ceil(Math.max(ay,ay+uy,ay+vy)),0,H-1);
    const kd1=values[b]-values[a],kd2=values[c]-values[a],dz1=screenZ[b]-screenZ[a],dz2=screenZ[c]-screenZ[a],l1=light[b]-light[a],l2=light[c]-light[a];
    const gradient=Math.min(4, Math.hypot((kd1*vy-kd2*uy)/den,(kd2*ux-kd1*vx)/den)*dpr);
-   const cell=b===a+1?a:a-1;
    const nearby=hasLines&&(isLand||!groundVisible)?faultCells.get(cell):null;
    for(let py=y0;py<=y1;py++)for(let px=x0;px<=x1;px++){
     const rx=px+.5-ax,ry=py+.5-ay,pu=(rx*vy-ry*vx)/den,pv=(ux*ry-uy*rx)/den;
     if(pu<-.00001||pv<-.00001||pu+pv>1.00001)continue;
     const pos=py*W+px,z=screenZ[a]+pu*dz1+pv*dz2;if(z<=zbuffer[pos])continue;
+    const mapX=xpos[a]+pu*(xpos[b]-xpos[a])+pv*(xpos[c]-xpos[a]);
+    const mapY=ypos[a]+pu*(ypos[b]-ypos[a])+pv*(ypos[c]-ypos[a]);
+    const offshore=waterClass===1||(waterClass===2&&(isLand||!sea.checked)&&shore.isSea(mapX,mapY,row));
+    if(offshore&&!sea.checked)continue;
     zbuffer[pos]=z;
     if(exteriorPixel&&!isLand)exteriorPixel[pos]=outer?1:0;
     const dep=values[a]+pu*kd1+pv*kd2,rem=Math.abs(dep-50*Math.round(dep/50));
     let lit=light[a]+pu*l1+pv*l2;
-    const mapX=xpos[a]+pu*(xpos[b]-xpos[a])+pv*(xpos[c]-xpos[a]);
-    const mapY=ypos[a]+pu*(ypos[b]-ypos[a])+pv*(ypos[c]-ypos[a]);
     const idx=4*pos;
     let rgb,opacity=1,hatching=0;
     if(isLand){
@@ -309,10 +315,26 @@
    }
    }
   }
+  const sampleHits=new Map();
   if(basementVisible){
     if(fillExterior)drawMesh(false,seismicDepth,seismicNodes,seismicFaces,baseZ,pixels,true);
     drawMesh(false,zone,valid,faces,baseZ,pixels);
     if(geologicalEdges)CoverageEdge.render(geologicalEdges,screenX,screenY,screenZ,pixels,baseZ,W,H,dpr,scale);
+    // A valid contour sample without a complete adjacent triangle is a
+    // point, not a reason to drop it or grow a surface into a gap.
+    const radius=2*dpr;
+    for(const k of isolated){
+      if(marine[k]&&!sea.checked)continue;
+      const x=screenX[k],y=screenY[k],z=screenZ[k];
+      for(let py=Math.max(0,Math.floor(y-radius));py<Math.min(H,y+radius);py++)
+       for(let px=Math.max(0,Math.floor(x-radius));px<Math.min(W,x+radius);px++){
+        const pos=py*W+px,dist=Math.hypot(px+.5-x,py+.5-y);
+        if(dist>radius||z<baseZ[pos])continue;
+        const rgb=dist>1.25*dpr?fg:table[clamp(Math.round(zone[k]),0,400)];
+        pixels.set(rgb,4*pos);pixels[4*pos+3]=255;baseZ[pos]=z;sampleHits.set(pos,k);
+        if(exteriorPixel)exteriorPixel[pos]=0;
+      }
+    }
   }
   const landPixels=both?new Uint8ClampedArray(pixels.length):pixels;
   if(groundVisible)drawMesh(true,earth,landVertices,groundFaces,landZ,landPixels);
@@ -365,15 +387,16 @@
    // identifies its geographic location unambiguously without a surface.
    if(!hit&&(data.national||groundVisible||st<.99999))return null;
    const far=hit?-v*st-z*ct:-v/st;
-   const x=(u*ca-far*sa)/stretch,y=u*sa+far*ca;
+   const pixel=iy*W+ix,point=baseZ[pixel]>=landZ[pixel]?sampleHits.get(pixel):undefined;
+   const x=point===undefined?(u*ca-far*sa)/stretch:xpos[point],y=point===undefined?u*sa+far*ca:ypos[point];
    if(!hit&&(x<sw[0]||x>ne[0]||y<sw[1]||y>ne[1]))return null;
    const nearest=clamp(Math.round((y-sw[1])/dy),0,h-1)*w+clamp(Math.round((x-sw[0])/dx),0,w-1);
-   const local=sampleGrid(x,y,zone,missing);
+   const local=point===undefined?sampleGrid(x,y,zone,missing):zone[point];
    const pickBase=hit&&baseZ[iy*W+ix]>landZ[iy*W+ix];
    const usingExterior=fillExterior&&(pickBase?!!exteriorPixel[iy*W+ix]:local===null&&shownDepth(x,y)!==null);
    return {lon:origin[0]+x/gridKx,lat:origin[1]+y/kmDegree,altitude:hit?-v*ct+z*st:0,
-     hit,emptyBasement:!hit,marine:!!marine[nearest],seismic:data.national||usingExterior,usingExterior,
-     surface:sampleGrid(x,y,elevation,-32768),local,base:shownDepth(x,y)};
+     hit,emptyBasement:!hit,marine:shore?shore.isSea(x,y,clamp(Math.floor((y-sw[1])/dy),0,h-2)):!!marine[nearest],seismic:data.national||usingExterior,usingExterior,
+     surface:sampleGrid(x,y,elevation,-32768),local,base:local??shownDepth(x,y)};
   };
   function path(points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();}
   function depthGuide(top,bottom){
@@ -915,7 +938,7 @@
      const base=sample.base==null?null:-sample.base*10;
      const geological=!national;
      const localBase=sample.local===null?'復元範囲外':height(-sample.local*10);
-     const surfaceName=sample.marine?'海底 ':'地表 ';
+     const surfaceName=sample.marine?(sample.surface>0?'地表・海底 ':'海底 '):'地表 ';
      const localReading=surfaceName+height(sample.surface)+' ／ 地質基盤 '+localBase;
      inspect.textContent=geological?localReading:'表示面の概算　'+surfaceName+height(sample.surface)+' ／ 地震基盤 '+height(base);
      inspect.hidden=false;

@@ -1,5 +1,5 @@
 // Sample the full regional grid from the same detailed S0/E29 tiles as the national view.
-// Output is E29 elevation in metres; -32768 denotes missing data.
+// Both source horizons are elevations in metres; -32768 denotes missing data.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -32,6 +32,7 @@ function tileAt(tx, ty) {
 }
 const ky = Math.PI*6371.0088/180, kx = ky*Math.cos(35.8*Math.PI/180);
 const samples = new Int16Array(model.w*model.h).fill(-32768);
+const surfaceSamples=new Int16Array(samples.length).fill(-32768);
 for (let k=0; k<samples.length; k++) {
   const x = model.sw[0] + (k%model.w)*(model.ne[0]-model.sw[0])/(model.w-1);
   const y = model.sw[1] + Math.floor(k/model.w)*(model.ne[1]-model.sw[1])/(model.h-1);
@@ -41,8 +42,12 @@ for (let k=0; k<samples.length; k++) {
   const offset = 4*((gy%80)*80 + gx%80);
   const bedrock = tile.readInt16LE(offset+2);
   samples[k]=bedrock;
+  surfaceSamples[k]=tile.readInt16LE(offset);
 }
 fs.writeFileSync(path.join(docs,'kanto-seismic-base.js'),
   '// J-SHIS V4 E29 on the Kanto grid. Metres above sea level; -32768 = no data.\n'+
-  'const kantoSeismicBase = '+JSON.stringify(Array.from(samples))+';\n');
+  'const kantoSeismicBase = '+JSON.stringify(Array.from(samples))+';\n'+
+  '// J-SHIS V4 S0 on the same grid, in metres above sea level.\n'+
+  'const kantoSeismicSurface = '+JSON.stringify(Array.from(surfaceSamples))+';\n');
 console.log(samples.filter(v=>v!==-32768).length+'/'+samples.length+' regional J-SHIS elevations');
+console.log(surfaceSamples.filter(v=>v!==-32768).length+'/'+samples.length+' regional S0 elevations');

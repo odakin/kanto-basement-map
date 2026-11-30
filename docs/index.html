@@ -7,9 +7,9 @@
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
   <link rel="stylesheet" href="map.css?v=tours17">
-  <script defer src="model.js?v=wide"></script><script defer src="elevation.js?v=wide"></script>
-  <script defer src="kanto-sea.js"></script><script defer src="kanto-seismic-base.js"></script>
-  <script defer src="japan.js?v=coast6"></script><script defer src="mtl-traces.js"></script><script defer src="istl-traces.js"></script><script defer src="tectonic-lines.js"></script><script defer src="trace-curtains.js?v=3"></script><script defer src="coverage.js?v=2"></script><script defer src="map.js?v=tours17"></script>
+  <script defer src="model.js?v=contours19"></script><script defer src="elevation.js?v=wide"></script>
+  <script defer src="kanto-land-rings.js"></script><script defer src="kanto-seismic-base.js?v=surface18"></script>
+  <script defer src="japan.js?v=full18"></script><script defer src="mtl-traces.js"></script><script defer src="istl-traces.js"></script><script defer src="tectonic-lines.js"></script><script defer src="trace-curtains.js?v=3"></script><script defer src="coverage.js?v=shore18"></script><script defer src="map.js?v=coverage19"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -64,7 +64,7 @@
         <span class="depth-legend"><span>基盤の深さ</span><b>海面以上</b><i class="km-ramp"></i><b>海面下4 km以上</b></span>
         <span class="surface-label"><i class="swatch-ground"></i>陸の地表</span>
         <span class="contour-key">等深線 500 mごと</span>
-        <span class="coverage-key"><i></i>地質基盤の復元範囲端</span>
+        <span class="coverage-key"><i></i>等深線から復元した面の端</span>
       </div>
       <div class="sea-key"><span class="seabed-key">青い格子は海底面</span><span class="coast-curtain-key" hidden><i aria-hidden="true"></i>海岸線から基盤まで</span><span class="seismic-key"><i aria-hidden="true"></i>淡色・斜線は範囲外の地震基盤（J-SHIS）</span></div>
       <span class="guide-key"><i></i>赤い縦の点線は地点直下の基盤まで</span>
@@ -123,7 +123,7 @@
     <summary>地図の読み方・データの出典</summary>
     <div class="notes"><div><h2>どこまで取り除いたか</h2>
 <p>灰色の破線の内側は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
-<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。復元範囲の外は、陸域・海域ともに防災科研 J-SHIS V4 の地震基盤標高（E29）で補っています。深さを示す色の順序は共通です。出典が変わる外側の面だけ色を淡くし、細い斜線を重ねています。面は同じ格子の辺まで描き、境目に両モデルの標高差を残しています。「範囲外の基盤面を補う」で表示を切り替えられます。海底の標高は同じモデルのS0です。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。薄い青緑のカーテンは、海岸線（標高0 m）をその直下の基盤まで鉛直に下ろした位置の目印です。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
+<p>防災科研『関東平野の地下地質構造』（2002年）の図11から、深さ500～4,000 mの等深線を39本読み取りました。格子点を通る8方向の測線で前後に隣り合う等深線があるとき、その間の深さを補間します。閉じた等深線の内側でさらに深さを絞れない部分には、一番内側の線の値を使います。灰色の破線は値のある3点で作れた三角形の外縁です。面につながらない格子点は点で表示します。この範囲は原図からの復元方法によって変わります。復元範囲の外は、陸域・海域ともに防災科研 J-SHIS V4 の地震基盤標高（E29）で補っています。深さを示す色の順序は共通です。出典が変わる外側の面だけ色を淡くし、細い斜線を重ねています。面は同じ格子の辺まで描き、境目に両モデルの標高差を残しています。「範囲外の基盤面を補う」で表示を切り替えられます。地表には国土地理院の標高を使い、その欠測点と海底にはJ-SHISの地表・海底標高（S0）を使います。関東図の陸と海の色は、基盤の深さと独立に、表示中の海岸線に沿って塗り分けます。海岸線は広域図用の概略線です。岸壁や埋立地付近で陸海の色と標高が食い違っても、標高には格子の値を使います。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。薄い青緑のカーテンは、海岸線（標高0 m）をその直下の基盤まで鉛直に下ろした位置の目印です。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
 <div><h2>糸魚川―静岡構造線を読む</h2>
 <p>青線はフォッサマグナ西縁の地質境界です。北端では産総研の5万分の1「糸魚川」図7.2と「小滝」図2.2で、横川断層の実線と伏在線を読み分けました。横切る別の断層でずれる場所は途切れたままです。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10014_2018_D.pdf">「糸魚川」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10019_2010_D.pdf">「小滝」</a></p>
 <p>白馬・大町から諏訪・白州方面の破線は、防災科研研究資料245号の図3.2-2（小坂、1984）を広域用に読み取った概略経路です。この区間の位置は数km単位で見てください。安曇野から塩尻にかけての盆地では新しい堆積層が厚く、境界の位置には異なる解釈があります。<a href="https://www.j-map.bosai.go.jp/j-map/result/tn_245/html/html/3-2.html">防災科研の図と解説</a> ／ <a href="https://cdn.gsj.jp/ld/zfk/zfkdoc/1162/1162.html">産総研の5万分の1地質図幅解説</a></p>
@@ -132,7 +132,7 @@
 <p>東経139.868度付近では、地質基盤の復元面が原図の北端（北緯36.5度付近）で途切れます。地図の灰色の破線はこの面の外縁です。外側の淡色・斜線の部分はJ-SHISの地震基盤です。二つの面にはそれぞれのモデルの標高を使っています。</p>
 <table class="boundary-table"><caption>同じ経度の近接する格子点。数値は海面下の深さ。</caption>
 <thead><tr><th scope="col">北緯</th><th scope="col">先新第三系の上面</th><th scope="col">J-SHIS 地震基盤</th></tr></thead>
-<tbody><tr><th scope="row">36.47785°</th><td>1,500 m</td><td>1,376 m</td></tr><tr><th scope="row">36.48892°</th><td>1,500 m</td><td>1,370 m</td></tr><tr><th scope="row">36.50000°（直北）</th><td>復元範囲外</td><td>1,316 m</td></tr><tr><th scope="row">36.51108°</th><td>復元範囲外</td><td>1,262 m</td></tr></tbody></table>
+<tbody><tr><th scope="row">36.47785°</th><td>1,580 m</td><td>1,376 m</td></tr><tr><th scope="row">36.48892°</th><td>1,500 m</td><td>1,370 m</td></tr><tr><th scope="row">36.50000°（直北）</th><td>復元範囲外</td><td>1,316 m</td></tr><tr><th scope="row">36.51108°</th><td>復元範囲外</td><td>1,262 m</td></tr></tbody></table>
 <p>地質基盤は防災科研研究報告（2002年）の図11から復元した値、地震基盤はその格子点を含む J-SHIS V4 の約1 kmメッシュの E29（1 m丸め）です。両者は定義が違います。「同じ視点で J-SHIS の基盤を比較」では範囲の内外を一つのモデルで表示します。<a href="https://nied-repo.bosai.go.jp/records/470">地質基盤の原図</a> ／ <a href="https://www.j-shis.bosai.go.jp/map/dstrctmap-v4/">J-SHIS V4</a></p></div>
 <div><h2>地質境界としての中央構造線</h2>
 <p>博物館の中央構造線マップで地質境界の経路をたどり、産総研の20万分の1日本シームレス地質図V2（2026年5月10日版）の断層線と両側の岩石を照合しました。どの断層線が中央構造線に対応するかは、この地図で二つの資料を照合した結果です。地質境界と現在の活断層が別々に走る場所があります。<a href="https://mtl-muse.com/mtl/aboutmtl/whereismtl/">大鹿村中央構造線博物館の区間別解説・地図</a> ／ <a href="https://gbank.gsj.jp/seamless/use.html">産総研地質調査総合センターの地質図（加工して使用）</a></p>
@@ -142,7 +142,7 @@
 <p><strong>岩槻</strong>では地下約3.5 kmの岩石から、その深さで中央構造線が坑井の南側500 m以内を通ると推定されています。<strong>松伏</strong>では地下約2 kmで、坑井の南側0.5〜1.5 kmと推定されています。丸印は選んだ面の坑井位置です。地表と底を重ねると、点線が坑井から直下の基盤面までを結びます。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_53/_article/-char/ja">岩槻の論文</a>・<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">松伏の論文</a></p></div><div><h2>全国図が示す基盤</h2>
     <p>海底とその下の地震基盤は別の面です。東京湾中央付近の1 kmメッシュ（北緯35.45度、東経139.85度を含む区画）では、原データの海底は海面下26 m、地震基盤は海面下3,175.4 mです。地点をタップすると深さを確認できます。地震基盤は該当する約1 kmメッシュの値を1 m単位で表示し、地質基盤は等深線を補間した面の概算を表示します。</p>
     <p>全国図では防災科研の J-SHIS 深部地盤構造モデル V4 を使っています。地盤を伝わる地震波の速度で区分した地震基盤面（第29層下面、E29）と、同じモデルの地表標高（S0）を表示します。関東平野の先新第三系の上面とは定義が異なります。</p>
-    <p>全国図はどの地点でも連続して拡大・縮小できます。広域では間引き、近づくと約1 kmの元メッシュを描画します。「房総半島周辺」では南端までの地震基盤を確認できます。海域も収録し、海底面とその下の地震基盤を表示します。モデルの収録外は空白です。<a href="https://www.j-shis.bosai.go.jp/map/dstrctmap-v4/">防災科研 J-SHIS V4</a> ・ <a href="https://doi.org/10.24732/NIED.00006477">防災科研研究資料</a></p></div></div>
+    <p>全国図はどの地点でも連続して拡大・縮小できます。広域では間引き、近づくと約1 kmの元メッシュを描画します。「房総半島周辺」では南端までの地震基盤を確認できます。全国図には原資料の全3,266,221メッシュを収録しています。海域と周辺の陸域も、S0・E29がある範囲まで表示します。モデルの収録外は空白です。<a href="https://www.j-shis.bosai.go.jp/map/dstrctmap-v4/">防災科研 J-SHIS V4</a> ・ <a href="https://doi.org/10.24732/NIED.00006477">防災科研研究資料</a></p></div></div>
     <footer>地表の標高　<a href="https://maps.gsi.go.jp/development/ichiran.html#dem">国土地理院・地理院タイル</a>（DEM10Bの標高を約1.3 km間隔で再標本化）　／　岬の位置　<a href="https://www.kaiho.mlit.go.jp/03kanku/chiba/gyoumu/gyoumugaiyo/syokan/07nojimasuno/01nojima/01nojima.htm">野島埼</a>・<a href="https://www.kaiho.mlit.go.jp/03kanku/choshi/page_aton/aton_inubosaki.html">犬吠埼</a>（海上保安庁）　／　山頂の位置　<a href="https://www.gsi.go.jp/kihonjohochousa/kihonjohochousa41139.html">国土地理院・日本の主な山岳標高</a>　／　海岸線・主要都市　<a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/">Natural Earth</a>　／　坑井位置　<a href="https://www.eri.u-tokyo.ac.jp/shuto/report/H23/3.2.1zu.pdf">首都直下地震防災・減災特別プロジェクトの坑井資料</a></footer>
   </details>
 </main>

@@ -68,8 +68,6 @@ with zipfile.ZipFile(source) as archive:
                 iy=10*(code[4]-48)+code[6]-48
                 ix=10*(code[5]-48)+code[7]-48
                 gx,gy=tx*80+ix,ty*80+iy
-                if land[gy,gx] and not japan[gy,gx]:
-                    continue
                 vals=row.split(b",")
                 top,base=(round(float(vals[k])) for k in fields)
                 if not (-32768<base<=top<4000):
@@ -78,7 +76,7 @@ with zipfile.ZipFile(source) as archive:
                 if key not in tiles:
                     tiles[key]=np.full((80,80,2),-32768,dtype="<i2")
                     marine[key]=np.zeros((80,80),dtype="uint8")
-                is_sea=not japan[gy,gx] and top<=0
+                is_sea=not land[gy,gx] and top<=0
                 tiles[key][iy,ix]=top,base
                 marine[key][iy,ix]=int(is_sea)
                 lon,lat=100+(gx+.5)/80,(gy+.5)/120

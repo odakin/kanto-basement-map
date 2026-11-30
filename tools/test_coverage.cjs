@@ -24,3 +24,16 @@ assert.deepEqual(Array.from(primaryFaces),[0,1,2]);
 assert.deepEqual(Array.from(seismicFaces),[1,3,2]);
 assert.equal(edge.partition(2,2,[150,150,150,-1],-1,[-1300,-1310,-1320,-32768]).seismicFaces.length,0);
 assert.equal(edge.partition(2,2,[-1,-1,-1,-1],-1,null).primaryFaces.length,0);
+
+// A shoreline through one terrain cell and a small island wholly inside another.
+const mask=edge.shoreline({w:4,h:3,sw:[0,0],ne:[3,2]},[
+  [[0,0],[1.25,0],[1.75,2],[0,2]],
+  [[2.3,.2],[2.7,.2],[2.7,.6],[2.3,.6]]
+]);
+assert.equal(mask.cells[1],2);
+assert.equal(mask.cells[2],2);
+assert.equal(mask.isSea(1.4,.4,0),true);
+assert.equal(mask.isSea(1.4,1.6,1),false);
+assert.equal(mask.isSea(2.5,.4,0),false);
+assert.equal(mask.isSea(2.1,.4,0),true);
+assert.equal(mask.cells[6],1);

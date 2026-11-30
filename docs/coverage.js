@@ -60,5 +60,37 @@ const CoverageEdge=(()=>{
       }
     }
   }
-  return {partition,segments,render};
+  // Cache uniform grid cells. For a shoreline cell, intersect a horizontal
+  // ray with the polygon edges from that row at the actual sample latitude.
+  function shoreline({w,h,sw,ne},rings){
+    const dx=(ne[0]-sw[0])/(w-1),dy=(ne[1]-sw[1])/(h-1);
+    const cells=new Uint8Array(w*h),rows=Array.from({length:h-1},()=>[]);
+    for(const ring of rings)for(let i=0;i<ring.length;i++){
+      const [x,y]=ring[i],[bx,by]=ring[(i+1)%ring.length];
+      const low=Math.min(y,by),high=Math.max(y,by);
+      const first=Math.max(0,Math.floor((low-sw[1])/dy)),last=Math.min(h-2,Math.floor((high-sw[1])/dy));
+      const slope=by===y?0:(bx-x)/(by-y);
+      for(let row=first;row<=last;row++){
+        if(by!==y)rows[row].push({x,y,low,high,slope});
+        const y0=sw[1]+row*dy;
+        const a=by===y?x:x+(Math.max(low,y0)-y)*slope;
+        const b=by===y?bx:x+(Math.min(high,y0+dy)-y)*slope;
+        const left=Math.max(0,Math.floor((Math.min(a,b)-sw[0])/dx)),right=Math.min(w-2,Math.floor((Math.max(a,b)-sw[0])/dx));
+        for(let col=left;col<=right;col++)cells[row*w+col]=2;
+      }
+    }
+    function isSea(x,y,row){
+      let land=false;
+      for(const edge of rows[row]){
+        if(y>=edge.low&&y<edge.high&&x<edge.x+(y-edge.y)*edge.slope)land=!land;
+      }
+      return !land;
+    }
+    for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){
+      const k=j*w+i;
+      if(cells[k]!==2)cells[k]=Number(isSea(sw[0]+(i+.5)*dx,sw[1]+(j+.5)*dy,j));
+    }
+    return {cells,isSea};
+  }
+  return {partition,segments,render,shoreline};
 })();
