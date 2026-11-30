@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=orbit7">
+  <link rel="stylesheet" href="map.css?v=mtl8">
   <script defer src="model.js?v=wide"></script><script defer src="elevation.js?v=wide"></script>
   <script defer src="kanto-sea.js"></script>
-  <script defer src="japan.js?v=coast6"></script><script defer src="map.js?v=orbit7"></script>
+  <script defer src="japan.js?v=coast6"></script><script defer src="mtl-traces.js"></script><script defer src="mtl.js"></script><script defer src="map.js?v=mtl8"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -58,6 +58,16 @@
       </div>
       <div class="sea-key"><span class="seabed-key">青い格子は海底面</span><span class="seismic-key">紫は海域の地震基盤（J-SHIS）</span></div>
       <span class="guide-key"><i></i>赤い縦の点線は地点直下の基盤まで</span>
+      <div class="mtl-map-key" aria-label="中央構造線の凡例"><strong>中央構造線</strong>
+          <div class="trace-symbol"><i class="mtl-mapped"></i>実線　地質図で位置を照合</div>
+          <div class="trace-symbol"><i class="mtl-inferred"></i>破線　推定・伏在・概略</div>
+        <span class="trace-symbol hypothesis-key" hidden><i class="mtl-hypothesis"></i>点線　延長の諸説</span>
+      </div>
+        <div class="trace-steps" hidden>
+          <button type="button" data-trace-step="-1">← 前の区間</button>
+          <span class="trace-stop-name"></span>
+          <button type="button" data-trace-step="1">次の区間 →</button>
+        </div>
       <p class="inspect-info" role="status" hidden></p>
       <div class="map-commands"><p class="map-tip" id="gesture-help">ドラッグで回転</p><button type="button" class="compare-here" hidden>この地点を全国モデルで比較</button></div>
     </section>
@@ -87,8 +97,13 @@
       <fieldset class="overlays"><legend>地図に重ねる</legend>
         <label><span><i class="coast-mark"></i>海岸線</span><input type="checkbox" class="km-coast" checked></label>
         <label><span><i class="sea-mark"></i>海域の地形・基盤</span><input type="checkbox" class="km-sea" checked></label>
-        <label class="kanto-only"><span><i class="fault-mark"></i>中央構造線・坑井</span><input type="checkbox" class="km-mtl" checked></label>
-        <p class="tect-key hint"><span class="fault-legend"></span>。丸印は<span class="well-legend"></span>。</p>
+        <label class="fault-control"><span><i class="fault-mark"></i>中央構造線・関東の坑井</span><input type="checkbox" class="km-mtl" checked></label>
+        <div class="tect-key">
+          <label class="hypothesis-option"><span><i class="mtl-hypothesis"></i>点線　延長の諸説も表示</span><input type="checkbox" class="km-hypotheses"></label>
+          <p class="hint"><span class="fault-legend"></span>。<span class="well-legend"></span></p>
+        </div>
+        <button type="button" class="trace-overview">全国で中央構造線をたどる</button>
+
       </fieldset>
     </form>
   </section>
@@ -97,8 +112,11 @@
     <div class="notes"><div><h2>どこまで取り除いたか</h2>
 <p>青緑の面は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
 <p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。富士山、伊豆半島、房総半島南端、北関東の山地など、原図の外側の陸域では現在の地表を表示します。東京湾などで原図が基盤を示す海域にはその面を使い、図の外の海域には全国モデルの地震基盤を紫色で併記します。海底面の高さは全国モデルのS0です。種類の異なる基盤面の間に隙間を残しています。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。初期表示では高さを12倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
-<div><h2>中央構造線はどこを通る？</h2>
-<p>赤い破線は、松伏の坑井試料を調べた地質学雑誌の論文（2006年）の図1から読み取った<strong>断層面を地表まで延ばしたときの推定位置</strong>です。地表を表示すると破線は地表の起伏に沿います。関東図で「底だけ」を選ぶと、同じ線を真下の基盤面に投影します。断層面には傾斜があるため、地下で実際に基盤面を横切る位置にはずれがあり得ます。比企丘陵付近で原図が疑問符を付けた箇所には間を空け、原図に描かれた範囲までを表示します。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">地質学雑誌「松伏SK-1坑井基盤岩試料からみた関東平野の中央構造線」図1</a></p>
+<div><h2>地質境界としての中央構造線</h2>
+<p>博物館の中央構造線マップで地質境界の経路をたどり、産総研の20万分の1日本シームレス地質図V2（2026年5月10日版）の断層線と両側の岩石を照合しました。どの断層線が中央構造線に対応するかは、この地図で二つの資料を照合した結果です。地質境界と現在の活断層が別々に走る場所があります。<a href="https://mtl-muse.com/mtl/aboutmtl/whereismtl/">大鹿村中央構造線博物館の区間別解説・地図</a> ／ <a href="https://gbank.gsj.jp/seamless/use.html">産総研地質調査総合センターの地質図（加工して使用）</a></p>
+<p><strong>実線</strong>は、博物館の経路に沿い、産総研が「実在断層」と図示し、両側の岩石の組合せも地質境界を支持する部分です。<strong>破線</strong>は伏在・推定断層、または博物館の概略経路で補った部分です。破線の中にも露頭で位置が分かる地点があります。どちらも広域図の精度です。諏訪盆地の横ずれと比企丘陵の原図の疑問符には間を空けています。</p>
+<p>九州の大分―熊本・臼杵―八代方面、関東東部の大洗・鹿島・九十九里方面への延長には異なる解釈があります。「延長の諸説」で博物館が紹介する候補を点線で表示します。<a href="https://www.gsj.jp/hazards/earthquake/kumamoto2016/kumamoto20160513-2.html">九州への延長に関する産総研の解説</a></p>
+<p>関東平野では地質学雑誌（2006年）の図1の推定地表位置を優先しました。「底だけ」では各線の水平位置を基盤面に鉛直投影しています。断層面の傾斜によって、実際の交線はずれることがあります。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">松伏SK-1坑井の研究・図1</a></p>
 <p><strong>岩槻</strong>では地下約3.5 kmの岩石から、その深さで中央構造線が坑井の南側500 m以内を通ると推定されています。<strong>松伏</strong>では地下約2 kmで、坑井の南側0.5〜1.5 kmと推定されています。丸印は選んだ面の坑井位置です。地表と底を重ねると、点線が坑井から直下の基盤面までを結びます。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_53/_article/-char/ja">岩槻の論文</a>・<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">松伏の論文</a></p></div><div><h2>全国図が示す基盤</h2>
     <p>海底とその下の地震基盤は別の面です。東京湾中央付近の1 kmメッシュ（北緯35.45度、東経139.85度を含む区画）では、原データの海底は海面下26 m、地震基盤は海面下3,175.4 mです。地点をタップすると深さを確認できます。地震基盤は該当する約1 kmメッシュの値を1 m単位で表示し、地質基盤は等深線を補間した面の概算を表示します。</p>
     <p>全国図では防災科研の J-SHIS 深部地盤構造モデル V4 を使っています。地盤を伝わる地震波の速度で区分した地震基盤面（第29層下面、E29）と、同じモデルの地表標高（S0）を表示します。関東平野の先新第三系の上面とは定義が異なります。</p>

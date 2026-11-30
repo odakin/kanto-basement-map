@@ -32,6 +32,7 @@
  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
  const view=root.querySelector('.km-view'), vertical=root.querySelector('.km-vertical'), coast=root.querySelector('.km-coast');
  const sea=root.querySelector('.km-sea'),inspect=root.querySelector('.inspect-info');
+ const alternatives=root.querySelector('.km-hypotheses'),traceKey=root.querySelector('.mtl-map-key'),hypothesisKey=root.querySelector('.hypothesis-key');
  const fault=root.querySelector('.km-mtl'), faultKey=root.querySelector('.tect-key');
  const mode=root.querySelector('form').elements.namedItem('plane'), faultLegend=root.querySelector('.fault-legend'), wellLegend=root.querySelector('.well-legend');
  const deg=Math.PI/180;
@@ -112,7 +113,10 @@
    return corners.reduce((sum,k,n)=>sum+grid[k]*weights[n],0);
  }
  const groundZ=(x,y)=>(sampleGrid(x,y,elevation,-32768)??0)/1000;
- const wells=data.wells.map(([name,x,y])=>({name,x,y,km:sampleGrid(x,y,zone,missing)*.01,ground:groundZ(x,y)}));
+ const wells=MedianTectonicLine.projectWells(data).map(([name,x,y])=>{
+   const dep=sampleGrid(x,y,zone,missing);
+   return {name,x,y,km:dep===null?null:dep*.01,ground:groundZ(x,y)};
+ });
  const groundFaces=[],landVertices=[];
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
    const a=j*w+i,b=a+1,c=a+w,d=c+1;
@@ -137,41 +141,8 @@
    return {direction,squared};
  }
  const groundNormal=gradients(earth,landVertices,true),baseNormal=gradients(zone,valid,false);
- // Bin the trace by grid cell. The terrain shader samples it in map kilometres
- // before depth testing, so even at a shallow view the trace stays on the rock.
- const faultCells=new Map();
- for(const line of data.fault){
-   let along=0;
-   for(let i=1;i<line.length;i++){
-     const [ax,ay]=line[i-1], [bx,by]=line[i];
-     const vx=bx-ax,vy=by-ay,len=Math.hypot(vx,vy);
-     if(!len)continue;
-     const segment={ax,ay,vx,vy,len,along};
-     along+=len;
-     const margin=2.5;
-     const ix0=Math.max(0,Math.floor((Math.min(ax,bx)-margin-sw[0])/dx));
-     const ix1=Math.min(w-2,Math.floor((Math.max(ax,bx)+margin-sw[0])/dx));
-     const iy0=Math.max(0,Math.floor((Math.min(ay,by)-margin-sw[1])/dy));
-     const iy1=Math.min(h-2,Math.floor((Math.max(ay,by)+margin-sw[1])/dy));
-     for(let j=iy0;j<=iy1;j++)for(let k=ix0;k<=ix1;k++){
-       const cell=j*w+k;
-       if(!faultCells.has(cell))faultCells.set(cell,[]);
-       faultCells.get(cell).push(segment);
-     }
-   }
- }
- function faultMark(segments,x,y,scale){
-   let best=Infinity, along=0;
-   for(const edge of segments){
-     const t=clamp(((x-edge.ax)*edge.vx+(y-edge.ay)*edge.vy)/(edge.len*edge.len),0,1);
-     const sx=x-edge.ax-t*edge.vx,sy=y-edge.ay-t*edge.vy,d2=sx*sx+sy*sy;
-     if(d2<best){best=d2;along=edge.along+t*edge.len;}
-   }
-   const distance=Math.sqrt(best)*scale;
-   if(distance>2.25)return null;
-   const ink=distance<1.48 && (along*scale)%12<8.2;
-   return ink ? [182,54,44] : [251,226,199];
- }
+ // Sample the overlay inside terrain triangles so it follows relief and occlusion.
+ const traceIndex=MedianTectonicLine.forGrid(data);
  const screenX=new Float32Array(w*h),screenY=new Float32Array(w*h),screenZ=new Float32Array(w*h),light=new Float32Array(w*h);
  return function frame(){
   scheduled=false;
@@ -192,8 +163,8 @@
   root.querySelector('.map-head h2').textContent=both?topName+'と'+bottomName:groundVisible?topName:bottomName;
   root.querySelector('.contour-key').hidden=!basementVisible;
   root.querySelector('.depth-legend').hidden=!basementVisible;
-  faultLegend.textContent=groundVisible?'中央構造線の推定地表位置':'中央構造線（地表推定線を底面に投影）';
-  wellLegend.textContent=groundVisible?'坑井の地表位置':'坑井直下の基盤面';
+  faultLegend.textContent=groundVisible?'線は地表・海底に表示':'線の平面位置を基盤に投影';
+  wellLegend.textContent='関東の丸印は坑井位置。';
   const origin=data.center??kantoOrigin,gridKx=data.kx??kantoKx;
   const cameraKx=data.national?kmDegree*Math.cos(camera.lat*deg):kantoKx;
   const stretch=cameraKx/gridKx;
@@ -235,6 +206,7 @@
   scopeControl.hidden=data.national&&!(activeKey==='all'&&returnPoint);
   scopeControl.textContent=data.national?'← '+locationName(returnPoint)+'に戻る':(plainView||bosoView||focused||camera?'広域に戻る':'平野を拡大');
   updateLocator(lastCamera, width/scale,height/scale/Math.max(.1,Math.abs(st)));
+  const faultCells=fault.checked?traceIndex(scale):null,showHypotheses=alternatives.checked;
   const img=ctx.createImageData(W,H),pixels=img.data;
   const baseZ=new Float32Array(W*H).fill(-Infinity);
   const landZ=new Float32Array(W*H).fill(-Infinity);
@@ -281,7 +253,7 @@
      if(dep>4&&gradient>.045)lit*=1-.26*clamp(1-rem/(gradient*.68+.01),0,1);
      rgb=(extra[a]?offshoreColors:table)[clamp(Math.round(dep),0,400)];
     }
-    const ink=nearby?faultMark(nearby,mapX,mapY,scale):null;
+    const ink=nearby?MedianTectonicLine.mark(nearby,mapX,mapY,scale,showHypotheses):null;
     for(let i=0;i<3;i++)output[idx+i]=ink?ink[i]:rgb[i]*lit;
     output[idx+3]=ink?255:Math.round(255*opacity);
    }
@@ -329,7 +301,7 @@
   }
   const fs=width<450?11:13;
   const wellBoxes=[];
-  faultKey.hidden=data.national||!fault.checked;
+  faultKey.hidden=!fault.checked;traceKey.hidden=!fault.checked;hypothesisKey.hidden=!alternatives.checked;
   if(fault.checked){
    ctx.font='600 '+fs+'px system-ui,sans-serif';ctx.lineJoin='round';
    const positions=wells.map(well=>P(well.x,well.y,(groundVisible?well.ground:-well.km)*ex));
@@ -411,6 +383,12 @@
  const customOption=new Option('現在の表示地点','custom');customOption.disabled=true;regionChoice.add(customOption);
  const scaleButtons=[...root.querySelectorAll('[data-scale]')];
  const minSpan=12,maxSpan=6500;
+ const traceStops=MedianTectonicLine.stops;
+ let tourStop=null;
+ const traceGroup=document.createElement('optgroup');
+ traceGroup.label='中央構造線を西から東へ';
+ for(const stop of traceStops)traceGroup.append(new Option(stop.label,stop.key));
+ regionChoice.append(traceGroup);
  const kantoNames={boso:'房総半島',plain:'関東平野',wells:'岩槻・松伏',wide:'関東広域'};
 
  function dimensions(){return [Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight)];}
@@ -420,6 +398,8 @@
    if(!state)return '前の地点';
    if(!state.national)return kantoNames[state.frame]??'関東';
    if(state.key==='all')return '日本全図';
+   const traceStop=traceStops.find(s=>s.key===state.key);
+   if(traceStop)return traceStop.label;
    if(state.key.startsWith('city:'))return state.key.slice(5);
    if(state.key.startsWith('match:'))return kantoNames[state.key.slice(6)]??'関東';
    return '選択地点';
@@ -476,11 +456,11 @@
  }
  function snapshot(){
    return {national,key:activeKey,view:view.value,frame:frameName(),yaw,pitch,cam:camera?{...camera}:null,
-     scale:vertical.value,plane:mode.value,coast:coast.checked,sea:sea.checked,fault:fault.checked};
+     scale:vertical.value,plane:mode.value,coast:coast.checked,sea:sea.checked,fault:fault.checked,hypotheses:alternatives.checked,tour:tourStop};
  }
  function locationURL(s){
    const url=new URL(location.href);
-   for(const k of ['area','place','lon','lat','span','alt','view','z','yaw','pitch','frame','face','coast','sea','mtl'])url.searchParams.delete(k);
+   for(const k of ['area','place','lon','lat','span','alt','view','z','yaw','pitch','frame','face','coast','sea','mtl','variants','tour'])url.searchParams.delete(k);
    if(s.national)url.searchParams.set('area','japan');
    if(s.national&&s.key!=='all')url.searchParams.set('place',s.key);
    if(s.cam && s.key!=='all'){
@@ -497,6 +477,8 @@
    if(!s.coast)url.searchParams.set('coast','0');
    if(s.sea===false)url.searchParams.set('sea','0');
    if(!s.fault)url.searchParams.set('mtl','0');
+   if(s.hypotheses)url.searchParams.set('variants','1');
+   if(s.tour&&s.tour!==s.key)url.searchParams.set('tour',s.tour);
    return url;
  }
  function storeEntry(push=false,state=snapshot()){
@@ -522,14 +504,19 @@
  function syncUI(){
    root.querySelector('.place-tools').hidden=!national;
    root.querySelector('.move-tools').hidden=!national||activeKey==='all';
-   root.querySelector('.kanto-only').hidden=national;
+   const step=traceStops.findIndex(s=>s.key===tourStop);
+   root.querySelector('.trace-stop-name').textContent=step>=0?traceStops[step].label:'';
+   root.querySelector('.trace-steps').hidden=step<0;
+   root.querySelector('[data-trace-step="-1"]').disabled=step<=0;
+   root.querySelector('[data-trace-step="1"]').disabled=step===traceStops.length-1;
+   root.querySelector('.trace-overview').textContent=step<0?'全国で中央構造線をたどる':'中央構造線の全体を見る';
    for(const b of root.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',String((b.dataset.model==='japan')===national));
    for(const opt of view.querySelectorAll('[value=wells],[value=plain],[value=boso]'))opt.disabled=national;
    const current=snapshot(),name=locationName(current);
    if(national){
-     regionChoice.value=activeKey==='all'||activeKey.startsWith('city:')?activeKey:'custom';
+     regionChoice.value=activeKey==='all'||activeKey.startsWith('city:')||traceStops.some(s=>s.key===activeKey)?activeKey:'custom';
      customOption.textContent=activeKey.startsWith('match:')?name:camera.lon.toFixed(2)+'°E / '+camera.lat.toFixed(2)+'°N';
-     placeName.textContent=activeKey==='all'?'日本列島の地震基盤':activeKey==='custom'?'全国の地震基盤':name+'周辺の地震基盤';
+     placeName.textContent=activeKey.startsWith('mtl')?(activeKey==='mtl'?name:'中央構造線 ― '+name):activeKey==='all'?'日本列島の地震基盤':activeKey==='custom'?'全国の地震基盤':name+'周辺の地震基盤';
      intro.textContent='見たい場所を拡大して、地表・海底とその下の地震基盤を見比べられます。';
    }else{
      placeName.textContent='関東平野の堆積層の底';intro.textContent=kantoIntro;
@@ -542,12 +529,14 @@
    scaleUI();
  }
  function install(s){
-   national=s.national;activeKey=s.key;camera=s.cam?{...s.cam}:null;
+   national=s.national;activeKey=s.key;
+   tourStop=national?(traceStops.find(stop=>stop.key===activeKey||(activeKey==='custom'&&stop.key===s.tour))?.key??null):null;
+   camera=s.cam?{...s.cam}:null;
    if(national&&!camera)camera=japanCamera();
    activeData=national?(renderedGrid??{national:true}):kantoModel;
    yaw=s.yaw;pitch=s.pitch;view.value=s.view;
    focused=!national&&s.frame==='wells';bosoView=!national&&s.frame==='boso';plainView=!national&&s.frame==='plain';
-   vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;fault.checked=s.fault;inspectSequence++;inspect.hidden=true;
+   vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;fault.checked=s.fault;alternatives.checked=!!s.hypotheses;inspectSequence++;inspect.hidden=true;
    lastCamera=null;pickPoint=null;syncUI();redraw();
  }
  let pendingAuto=false;
@@ -579,6 +568,7 @@
  function openOverview(){if(!national||activeKey!=='all')go({...snapshot(),national:true,key:'all',cam:null,view:'top',frame:'wide',yaw:0,pitch:90});}
  function choosePlace(key){
    if(key==='all'){openOverview();return;}
+   const stop=traceStops.find(s=>s.key===key);if(stop){visitTrace(stop);return;}
    const center=cityByName.get(key.slice(5));if(!center)return;
    const scene=activeKey==='all'?(returnPoint??memo.kanto??initialKanto):snapshot();
    const oldYaw=yaw,oldPitch=pitch,oldZ=vertical.value;
@@ -587,6 +577,22 @@
    yaw=oldYaw;pitch=oldPitch;vertical.value=oldZ;
    go({...scene,national:true,key,view:['plain','boso','wells'].includes(scene.view)?'free':scene.view,frame:'wide',cam:{lon:center[0],lat:center[1],span}});
  }
+ function traceCamera(stop,variants=alternatives.checked){
+   const bounds=stop.key==='mtl'&&variants?[129.55,32.17,140.85,36.47]:stop.box;
+   const [west,south,east,north]=bounds,[w,h]=dimensions(),lat=(south+north)/2;
+   const sc=Math.min(Math.max(1,w-56)/((east-west)*gridProjection(lat)),Math.max(1,h-90)/((north-south)*kmDegree));
+   return {lon:(west+east)/2,lat,span:clamp(Math.min(w,h)/sc,minSpan,maxSpan)};
+ }
+ function visitTrace(stop){
+   if(matchMedia('(max-width:800px)').matches&&canvas.getBoundingClientRect().bottom<0)root.querySelector('.map-panel').scrollIntoView({block:'start'});
+   go({...snapshot(),national:true,key:stop.key,view:'top',frame:'wide',yaw:0,pitch:90,
+       cam:traceCamera(stop),fault:true,sea:true});
+ }
+ root.querySelector('.trace-overview').addEventListener('click',()=>visitTrace(traceStops[0]));
+ for(const button of root.querySelectorAll('[data-trace-step]'))button.addEventListener('click',()=>{
+   const i=traceStops.findIndex(s=>s.key===tourStop),next=traceStops[i+Number(button.dataset.traceStep)];
+   if(i>=0&&next)visitTrace(next);
+ });
  locator.addEventListener('click',openOverview);
  root.querySelectorAll('[data-model]').forEach(b=>b.addEventListener('click',()=>switchDataset(b.dataset.model==='japan')));
  compareButton.addEventListener('click',()=>{
@@ -609,7 +615,10 @@
  vertical.addEventListener('input',()=>{interacting();scaleUI();redraw();});
  vertical.addEventListener('change',adjustSettings);
  sea.addEventListener('change',()=>{inspect.hidden=true;adjustSettings();});
- coast.addEventListener('change',adjustSettings);fault.addEventListener('change',adjustSettings);
+ coast.addEventListener('change',adjustSettings);fault.addEventListener('change',adjustSettings);alternatives.addEventListener('change',()=>{
+   if(activeKey==='mtl')camera=traceCamera(traceStops[0]);
+   adjustSettings();
+ });
  root.querySelectorAll('[name=plane]').forEach(r=>r.addEventListener('change',adjustSettings));
  // Inverse orthographic projection. During orbit the anchor lies on a
  // camera-facing plane, which also works at an exactly edge-on view.
@@ -789,11 +798,13 @@
    let cam=hasRegion?{lon:num('lon',139.9,100,170),lat:num('lat',35.8,10,60),span:num('span',300,minSpan,maxSpan)}:null;
    if(cam&&q.has('alt'))cam.alt=num('alt',0,-10000,10000);
    const place=q.get('place')??'custom';
-   const key=isJapan?(cam?(place.startsWith('city:')&&cityByName.has(place.slice(5))||place.startsWith('match:')?place:'custom'):'all'):'kanto';
+   const stop=isJapan&&traceStops.find(s=>s.key===place);
+   if(stop&&!cam)cam=traceCamera(stop,q.get('variants')==='1');
+   const key=stop?stop.key:isJapan?(cam?(place.startsWith('city:')&&cityByName.has(place.slice(5))||place.startsWith('match:')?place:'custom'):'all'):'kanto';
    const f=v==='free'?q.get('frame'):v;
    return {...initialKanto,national:isJapan,key,cam,view:v,frame:['boso','plain','wells'].includes(f)?f:'wide',
      yaw:num('yaw',angles[0],-36000,36000),pitch:num('pitch',angles[1],minPitch,maxPitch),scale:String(num('z',12,1,30)),
-     plane:['both','bottom','land'].includes(q.get('face'))?q.get('face'):'both',coast:q.get('coast')!=='0',sea:q.get('sea')!=='0',fault:q.get('mtl')!=='0'};
+     plane:['both','bottom','land'].includes(q.get('face'))?q.get('face'):'both',coast:q.get('coast')!=='0',sea:q.get('sea')!=='0',fault:q.get('mtl')!=='0',hypotheses:q.get('variants')==='1',tour:q.get('tour')};
  }
  function restoreEntry(entry){
    clearTimeout(wheelEnd);gestureOrigin=null;pointers.clear();gesture=null;pivotMark.hidden=true;

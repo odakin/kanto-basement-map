@@ -167,3 +167,12 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 
 .compass-needle{width:22px}.compass-needle::before,.compass-needle::after{left:6px}
 .tilt-readout{position:absolute;top:calc(100% + 4px);left:0;padding:1px 5px;border-radius:4px;background:var(--paper);color:var(--foreground);font:600 12px/1.6 var(--ui);font-variant-numeric:tabular-nums;pointer-events:none}
+
+.overlays .tect-key{display:grid;gap:3px;padding:4px 0 6px}.overlays .tect-key[hidden]{display:none}
+.trace-symbol,.hypothesis-option span{display:flex;align-items:center;gap:8px;font-size:12px;color:#435a50}
+.trace-symbol i,.hypothesis-option i{width:25px;flex:none}.mtl-mapped{border-top:3px solid #b6362c}.mtl-inferred{border-top:3px dashed #b6362c}.mtl-hypothesis{border-top:3px dotted #884668}
+.trace-overview,.trace-steps button{background:#f3f7ef;border:1px solid #bdcdbf;border-radius:6px;min-height:40px;padding:5px 8px;font-size:13px;font-weight:600}.trace-overview{width:100%;margin-top:5px}
+.trace-steps{display:flex;gap:6px;margin-top:6px}.trace-steps button{flex:1}.trace-steps button:disabled{opacity:.45;cursor:default}
+@media(pointer:coarse){.trace-overview,.trace-steps button{min-height:44px}}
+
+.mtl-map-key{display:flex;align-items:center;flex-wrap:wrap;gap:3px 14px;padding:5px 18px;color:#4c5852;font-size:12px}.trace-stop-name{align-self:center;min-width:0;text-align:center;font-size:13px;font-weight:650}.map-panel .trace-steps{align-items:center;justify-content:space-between;margin:6px 14px;gap:8px}.map-panel .trace-steps button{flex:none}.mtl-map-key .trace-symbol{display:inline-flex}@media(max-width:540px){.mtl-map-key{padding-inline:12px}.map-panel .trace-steps{margin-inline:9px}.trace-stop-name{font-size:12px}}
