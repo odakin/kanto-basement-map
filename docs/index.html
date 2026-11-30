@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="ja"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="theme-color" content="#faf9f5">
+<title>関東平野の堆積層の底｜地下の3D地図</title>
+<meta name="description" content="関東平野の堆積層を取り除くと、どんな形が現れるのか。先新第三系基盤の起伏と中央構造線の推定位置を回して見られる3D地図。">
+<link rel="stylesheet" href="map.css"><script src="model.js" defer></script><script src="map.js" defer></script></head>
+<body><main id="kanto-buried-map">
+<header><h1>関東平野の堆積層の底</h1>
+<p>関東平野を埋めた地層を取り去ると、東京湾から房総半島へ続く深いくぼみが現れます。</p></header>
+<section class="atlas" aria-label="立体地図">
+<div class="map-head"><h2>先新第三系基盤の起伏</h2><span>海面からの深さ</span><div class="depth-legend"><b>0</b><i class="km-ramp"></i><b>4 km 以深</b></div></div>
+<canvas role="img" aria-label="回転できる関東平野の基盤岩の地図。房総半島中部では基盤が海面下4 kmに達する。視点と高さの倍率は下のメニューで変更できる。"></canvas>
+<noscript>立体地図を表示するには、ブラウザーのJavaScriptを有効にしてください。</noscript>
+<div class="caption"><span>ドラッグで回転</span><span>等深線の間隔 500 m</span></div>
+<div class="controls">
+<label>視点<select class="km-view"><option value="south">南東から</option><option value="east">東から</option><option value="west">西から</option><option value="north">北から</option><option value="top">真上から</option><option value="wells">岩槻・松伏を拡大</option><option value="free" disabled>自由回転</option></select></label>
+<label>高さの倍率<select class="km-vertical"><option value="1">1倍（実寸比）</option><option value="5">5倍</option><option selected value="12">12倍</option><option value="20">20倍</option></select></label>
+<fieldset><legend>重ねるもの</legend>
+<label><input type="checkbox" class="km-coast" checked>現在の海岸線</label>
+<label><input type="checkbox" class="km-mtl" checked>中央構造線・坑井</label></fieldset>
+</div>
+<div class="tect-key"><span><i class="dash"></i>中央構造線の推定地表位置</span><span><i class="dot"></i>坑井の位置</span></div>
+</section>
+<section class="notes"><div><h2>どこまで取り除いたか</h2>
+<p>色のついた面は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
+<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。空白は復元範囲外です。初期表示では高さを12倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
+<div><h2>中央構造線はどこを通る？</h2>
+<p>赤い破線は、松伏の坑井試料を調べた地質学雑誌の論文（2006年）の図1から読み取った<strong>断層面を地表まで延ばしたときの推定位置</strong>です。地図では海面の高さに重ねています。比企丘陵付近で原図が疑問符を付けた箇所には間を空け、原図に描かれた範囲までを表示します。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">地質学雑誌「松伏SK-1坑井基盤岩試料からみた関東平野の中央構造線」図1</a></p>
+<p><strong>岩槻</strong>では地下約3.5 kmの岩石から、その深さで中央構造線が坑井の南側500 m以内を通ると推定されています。<strong>松伏</strong>では地下約2 kmで、坑井の南側0.5〜1.5 kmと推定されています。丸印は両坑井の位置を示します。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_53/_article/-char/ja">岩槻の論文</a>・<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">松伏の論文</a></p></div></section>
+<footer>海岸線・主要都市　<a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/">Natural Earth</a>　／　坑井位置　<a href="https://www.eri.u-tokyo.ac.jp/shuto/report/H23/3.2.1zu.pdf">首都直下地震防災・減災特別プロジェクトの坑井資料</a></footer>
+</main></body></html>

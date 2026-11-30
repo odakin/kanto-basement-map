@@ -1,0 +1,1 @@
+The public map is served from [docs/index.html](docs/index.html). Its geological sources, display limits, and tectonic-line interpretation are listed on that page. Updates to the published map use the main branch.
