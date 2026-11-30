@@ -79,7 +79,7 @@ for(const p of shoreParts)for(const v of [p.a,p.b]){
   assert.ok(Math.abs(v.bottom-(p.seismic?-.5-.2*v.x:-1.1-.1*v.x))<1e-8);
 }
 const coastInk=render(shoreParts,{coast:true,exterior:true}).ink;
-assert.ok(coastInk.includes(7)&&coastInk.every(v=>v===0||v===7));
+assert.ok(coastInk.includes(7)&&coastInk.includes(10)&&coastInk.every(v=>v===0||v===7||v===10||v===11));
 assert.ok(render(shoreParts,{coast:true,exterior:false}).ink.filter(Boolean).length<coastInk.filter(Boolean).length);
 assert.ok(render(shoreParts,{coast:true},true,100).ink.every(v=>v===0));
 assert.equal(shore(base.map(()=>-20)).length,0);

@@ -2,9 +2,13 @@
    edges of the very same terrain triangles used by the surface renderer. */
 const TraceCurtains=(()=>{
   function* coastSegments(lines){
-    for(const points of lines)for(let i=1;i<points.length;i++){
-      const [x,y]=points[i-1],vx=points[i][0]-x,vy=points[i][1]-y;
-      if(vx||vy)yield {line:'coast',kind:'mapped',x,y,vx,vy,length:Math.hypot(vx,vy),along:0};
+    for(const points of lines){
+      let along=0;
+      for(let i=1;i<points.length;i++){
+        const [x,y]=points[i-1],vx=points[i][0]-x,vy=points[i][1]-y,length=Math.hypot(vx,vy);
+        if(length)yield {line:'coast',kind:'mapped',x,y,vx,vy,length,along};
+        along+=length;
+      }
     }
   }
   function panels(data,segments,ground,base,missing,basementModel,marine,seismicBase=null){
@@ -66,8 +70,8 @@ const TraceCurtains=(()=>{
   // Normal MTL / ISTL, optional hypothesis, seismic lower edge, and faint
   // infill between inferred-line dashes. The trace on the terrain stays dashed.
   const red=[182,54,44], blue=[32,59,178];
-  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue,[49,146,157],red,blue];
-  const opacity=[0,.53,.53,.28,.9,.18,.18,.17,.19,.19];
+  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue,[16,121,140],red,blue,[12,93,108],[12,99,113]];
+  const opacity=[0,.53,.53,.28,.9,.18,.18,.37,.19,.19,.78,.65];
   function rasterize(panels,layers,showSea,toScreen,width,height,scale,baseDepth,dpr=1){
     const depth=new Float32Array(width*height).fill(-Infinity),ink=new Uint8Array(width*height);
     function triangle(a,b,c,kind,color,seismic){
@@ -85,7 +89,9 @@ const TraceCurtains=(()=>{
         if(!strong&&kind!=='inferred')continue;
         const aboveBase=a[4]+u*(b[4]-a[4])+v*(c[4]-a[4]);
         depth[i]=z;
-        ink[i]=!strong?color+4:seismic&&aboveBase<1.4*dpr?4:color;
+        if(color===7&&aboveBase<1.6*dpr)ink[i]=10;
+        else if(color===7&&phase%30<1.5)ink[i]=11;
+        else ink[i]=!strong?color+4:seismic&&aboveBase<1.4*dpr?4:color;
       }
     }
     for(const panel of panels){
@@ -106,9 +112,12 @@ const TraceCurtains=(()=>{
     for(let k=0;k<3;k++)pixels[i+k]=(rgb[k]*alpha+pixels[i+k]*under*(1-alpha))/combined;
     pixels[i+3]=Math.round(255*combined);
   }
+  function transmission(wall,pos,z){
+    return wall&&wall.ink[pos]&&wall.depth[pos]>z?1-opacity[wall.ink[pos]]:1;
+  }
   function put(pixels,wall,pos){
     const color=wall.ink[pos];
     blend(pixels,pos*4,colors[color],opacity[color]);
   }
-  return {coastSegments,panels,rasterize,put,blend};
+  return {coastSegments,panels,rasterize,put,blend,transmission};
 })();
