@@ -56,3 +56,19 @@ assert.equal(mask.isSea(1.4,1.6,1),false);
 assert.equal(mask.isSea(2.5,.4,0),false);
 assert.equal(mask.isSea(2.1,.4,0),true);
 assert.equal(mask.cells[6],1);
+
+// Fig. 11 places these nodes northeast of Ageo between the 3000 m contour
+// and the western arm of a closed 3500 m contour. Switching datasets here
+// used to produce a small hatched island in an otherwise continuous band.
+vm.runInContext(fs.readFileSync(path.join(__dirname,'../docs/model.js'),'utf8'),context);
+const basin=vm.runInContext('kantoModel',context);
+const kmPerDegree=Math.PI*6371.0088/180;
+const kmLon=kmPerDegree*Math.cos(35.8*Math.PI/180);
+for(const lat of [36.03477,36.04585]){
+  const x=(139.59733-139.94)*kmLon,y=(lat-35.8)*kmPerDegree;
+  const col=Math.round((x-basin.sw[0])*(basin.w-1)/(basin.ne[0]-basin.sw[0]));
+  const row=Math.round((y-basin.sw[1])*(basin.h-1)/(basin.ne[1]-basin.sw[1]));
+  const metres=10*basin.depth[row*basin.w+col];
+  assert.ok(metres>3000&&metres<3500,`Ageo–Kuki contour band at ${lat}: ${metres} m`);
+  for(let j=row-1;j<=row+1;j++)for(let i=col-1;i<=col+1;i++)assert.notEqual(basin.depth[j*basin.w+i],-1);
+}
