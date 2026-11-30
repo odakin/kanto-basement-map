@@ -9,7 +9,7 @@
   <link rel="stylesheet" href="map.css?v=surfaces25">
   <script defer src="model.js?v=ageo23"></script><script defer src="elevation.js?v=wide"></script>
   <script defer src="kanto-land-rings.js"></script><script defer src="kanto-seismic-base.js?v=surface18"></script>
-  <script defer src="summits.js"></script><script defer src="japan-cities.js"></script><script defer src="japan.js?v=views21"></script><script defer src="mtl-traces.js?v=lines20"></script><script defer src="istl-traces.js?v=lines20"></script><script defer src="tectonic-lines.js?v=views21"></script><script defer src="trace-curtains.js?v=coast24"></script><script defer src="coverage.js?v=joins22"></script><script defer src="depth-guides.js?v=tokyo26"></script><script defer src="map.js?v=kanto5x27"></script>
+  <script defer src="summits.js"></script><script defer src="japan-cities.js"></script><script defer src="japan.js?v=views21"></script><script defer src="mtl-traces.js?v=lines20"></script><script defer src="istl-traces.js?v=lines20"></script><script defer src="tectonic-lines.js?v=views21"></script><script defer src="trace-curtains.js?v=coast24"></script><script defer src="coverage.js?v=joins22"></script><script defer src="depth-guides.js?v=tokyo26"></script><script defer src="map.js?v=presets28"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -25,13 +25,13 @@
       <nav class="map-navigation" aria-label="地図間の移動">
         <button class="back-map" type="button" disabled><span aria-hidden="true">←</span> 戻る</button>
         <div class="datasets" role="group" aria-label="地下モデル">
-          <button type="button" data-model="kanto" aria-pressed="true">関東の地質図</button>
-          <button type="button" data-model="japan" aria-pressed="false">全国の地震基盤図</button>
+          <button type="button" title="前回の関東図に切り替える" data-model="kanto" aria-pressed="true">関東の地質図</button>
+          <button type="button" title="前回の全国図に切り替える" data-model="japan" aria-pressed="false">全国の地震基盤図</button>
         </div>
-        <div class="trace-destinations" role="group" aria-label="地図の初期視点と構造線の全体図">
-          <button type="button" class="kanto-home"><span>関東の<wbr>初期視点</span></button>
-          <button type="button" data-follow="mtl"><i class="line-id red-id" aria-hidden="true"></i><span>中央構造線<wbr>の全体</span></button>
-          <button type="button" data-follow="istl"><i class="line-id blue-id" aria-hidden="true"></i><span>糸魚川―静岡<wbr>構造線<wbr>の全体</span></button>
+        <div class="trace-destinations" role="group" aria-label="初期設定で地図を開く">
+          <button type="button" class="kanto-home" title="関東図を初期設定で開く"><span>関東の<wbr>初期視点</span></button>
+          <button type="button" data-follow="mtl" title="中央構造線の全体図を初期設定で開く"><i class="line-id red-id" aria-hidden="true"></i><span>中央構造線<wbr>の全体</span></button>
+          <button type="button" data-follow="istl" title="糸魚川―静岡構造線の全体図を初期設定で開く"><i class="line-id blue-id" aria-hidden="true"></i><span>糸魚川―静岡<wbr>構造線<wbr>の全体</span></button>
         </div>
       </nav>
       <div class="map-head"><h2>地表と堆積層の底</h2><button type="button" class="scope-control">関東広域を見る</button><span class="map-multiplier" aria-label="現在の鉛直倍率">鉛直 5倍</span></div>
@@ -81,7 +81,7 @@
       <p class="inspect-info" role="status" hidden></p>
       <div class="map-commands"><p class="map-tip" id="gesture-help">ドラッグで回転</p><button type="button" class="compare-here" hidden>同じ視点で J-SHIS の基盤を比較</button></div>
     </section>
-    <form class="tools" onsubmit="return false" aria-label="地図の操作">
+    <form class="tools" autocomplete="off" onsubmit="return false" aria-label="地図の操作">
       <section class="place-tools" hidden><label class="group-title" for="region-choice">表示地域</label><select id="region-choice"></select>
         <div class="move-tools" hidden><span>中心を移動</span><button type="button" data-pan="w" aria-label="西に移動">←</button><button type="button" data-pan="e" aria-label="東に移動">→</button><button type="button" data-pan="n" aria-label="北に移動">↑</button><button type="button" data-pan="s" aria-label="南に移動">↓</button></div>
       </section>

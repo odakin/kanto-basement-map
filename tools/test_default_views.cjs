@@ -1,0 +1,136 @@
+// Browser regression: node tools/test_default_views.cjs [URL] (requires Playwright and Chromium).
+const assert = require('node:assert/strict');
+const path = require('node:path');
+const { pathToFileURL } = require('node:url');
+const { chromium } = require('playwright');
+
+const site = process.argv[2] || pathToFileURL(path.resolve(__dirname, '../docs/index.html')).href;
+const routes = [
+  ['kanto', '', '.kanto-home'],
+  ['mtl', '?area=japan&place=mtl', '[data-follow=mtl]'],
+  ['istl', '?area=japan&place=istl', '[data-follow=istl]'],
+];
+const custom = '?area=japan&place=custom&lon=139.8&lat=35.7&span=85&view=free&yaw=71&pitch=38&z=20'
+  + '&face=bottom&coast=0&sea=0&coastCurtain=0&outer=0&mtl=0&istl=0&curtain=1&variants=1&mappedOnly=1&drag=orbit';
+
+async function settled(page, key) {
+  await page.waitForFunction(k => history.state?.scene?.key === k, key);
+  await page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+}
+
+async function displayed(page) {
+  return page.evaluate(() => ({
+    scene: history.state.scene,
+    plane: document.querySelector('[name=plane]:checked').value,
+    drag: document.querySelector('[name=drag-action]:checked').value,
+    view: document.querySelector('.km-view').value,
+    scale: document.querySelector('.km-vertical').value,
+    layers: Object.fromEntries([...document.querySelectorAll('.tools input[type=checkbox]')].map(c => [c.className,c.checked])),
+    lineKeys: ['.key-mtl','.key-istl'].map(key => document.querySelector(key).getBoundingClientRect().width > 0),
+  }));
+}
+
+async function verify(browser, width) {
+  const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: width < 800 });
+  const errors = [];
+  page.on('pageerror', error => errors.push(error.message));
+  for (const [key, query, button] of routes) {
+    await page.goto(site + query);
+    await settled(page, key);
+    const normal = await displayed(page);
+    const national = key !== 'kanto';
+    assert.deepEqual(normal.lineKeys, [national,true]);
+    assert.equal(normal.plane, 'both');
+    assert.equal(normal.scale, national ? '10' : '5');
+    assert.equal(normal.drag, national ? 'pan' : 'orbit');
+    assert.equal(normal.layers['km-curtain'], !national);
+    assert.equal(normal.layers['km-mapped-only'], false);
+
+    await page.goto(site + custom);
+    await settled(page, 'custom');
+    const prior = await displayed(page);
+    await page.locator(button).click();
+    await settled(page, key);
+    assert.deepEqual(await displayed(page), normal, 'default from a customized view: '+key);
+    const redPixels = await page.locator('canvas').evaluate(c => {
+      const rgba=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+      let count=0;
+      for(let i=0;i<rgba.length;i+=4)if(rgba[i]===182&&rgba[i+1]===54&&rgba[i+2]===44)count++;
+      return count;
+    });
+    assert.equal(redPixels>0,national,'actual MTL trace on '+key);
+    const index = await page.evaluate(() => history.state.index);
+    await page.locator(button).click();
+    await settled(page, key);
+    assert.equal(await page.evaluate(() => history.state.index), index, 'repeat default does not add a history entry');
+    await page.goBack();
+    await settled(page, 'custom');
+    assert.deepEqual(await displayed(page), prior);
+    await page.goForward();
+    await settled(page, key);
+    assert.deepEqual(await displayed(page), normal);
+    // Same camera and zoom, customized layers: the reset still changes the scene.
+    await page.locator('.km-sea').uncheck();
+    await page.locator('.km-mtl').setChecked(!national);
+    assert.equal(await page.locator(button).getAttribute('aria-current'), null);
+    await page.locator(button).click();
+    await settled(page, key);
+    assert.equal(await page.evaluate(() => history.state.index), index+1);
+    assert.deepEqual(await displayed(page), normal);
+    await page.reload();
+    await settled(page, key);
+    assert.deepEqual(await displayed(page), normal);
+  }
+
+  await page.goto(site);
+  await settled(page,'kanto');
+  await page.locator('[data-follow=istl]').click();
+  await settled(page,'istl');
+  assert.deepEqual((await displayed(page)).lineKeys,[true,true]);
+  await page.locator('.km-mtl').uncheck();
+  await page.locator('[data-trace-step="1"]').click();
+  await settled(page,'istl:itoigawa');
+  assert.equal((await displayed(page)).layers['km-mtl'],false);
+  await page.reload();
+  await settled(page,'istl:itoigawa');
+  assert.equal((await displayed(page)).layers['km-mtl'],false);
+
+  await page.goto(site+'?view=top');
+  await settled(page,'kanto');
+  assert.equal((await displayed(page)).layers['km-mtl'],false);
+  await page.locator('[data-model=japan]').click();
+  await settled(page,'all');
+  assert.deepEqual((await displayed(page)).lineKeys,[true,true]);
+  await page.locator('[data-model=kanto]').click();
+  await settled(page,'kanto');
+  assert.equal((await displayed(page)).layers['km-mtl'],false);
+  await page.locator('.compare-here').click();
+  await settled(page,'match:wide');
+  assert.equal((await displayed(page)).layers['km-mtl'],true);
+  await page.locator('.compare-here').click();
+  await settled(page,'kanto');
+  assert.equal((await displayed(page)).layers['km-mtl'],false);
+  await page.goto(site);
+  await settled(page,'kanto');
+  for(let i=0;i<10 && !(await page.evaluate(()=>history.state.scene.national));i++){
+    await page.locator('[data-zoom=out]').click();
+    await page.evaluate(()=>new Promise(r=>requestAnimationFrame(()=>requestAnimationFrame(r))));
+  }
+  await settled(page,'custom');
+  assert.equal((await displayed(page)).layers['km-mtl'],true,'zoom into the national dataset');
+  await page.goto(site+'?mtl=1');
+  await settled(page,'kanto');
+  assert.equal((await displayed(page)).layers['km-mtl'],true);
+  assert.deepEqual(errors,[]);
+  await page.close();
+  console.log(width+'px: verified rendered MTL, all presets, model switching, URL overrides and back/forward.');
+}
+async function main() {
+  const browser = await chromium.launch(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {});
+  try {
+    for (const width of [1150,375]) await verify(browser,width);
+  } finally {
+    await browser.close();
+  }
+}
+main().catch(error => { console.error(error); process.exitCode=1; });
