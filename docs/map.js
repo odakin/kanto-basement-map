@@ -32,6 +32,7 @@
  const kantoKx=kmDegree*Math.cos(kantoOrigin[1]*Math.PI/180);
  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
  const view=root.querySelector('.km-view'), vertical=root.querySelector('.km-vertical'), coast=root.querySelector('.km-coast');
+ const coastCurtain=root.querySelector('.km-coast-curtain');
  const exterior=root.querySelector('.km-exterior');
  const sea=root.querySelector('.km-sea'),inspect=root.querySelector('.inspect-info');
  const alternatives=root.querySelector('.km-hypotheses'),traceKey=root.querySelector('.mtl-map-key'),hypothesisKey=root.querySelector('.hypothesis-key');
@@ -161,7 +162,7 @@
  const outerNormal=seismicDepth?gradients(seismicDepth,seismicNodes,NaN):null;
  // Sample the overlay inside terrain triangles so it follows relief and occlusion.
  const traceGeometry=TectonicLines.forGrid(data);
- let curtainPanels=null;
+ let curtainPanels=null,coastPanels=null;
  const screenX=new Float32Array(w*h),screenY=new Float32Array(w*h),screenZ=new Float32Array(w*h),light=new Float32Array(w*h);
  return function frame(){
   scheduled=false;
@@ -232,6 +233,9 @@
   const lineLayers={mtl:fault.checked,istl:istl.checked,hypotheses:alternatives.checked};
   const hasLines=lineLayers.mtl||lineLayers.istl;
   const showCurtain=curtain.checked&&hasLines&&basementVisible;
+  coastCurtain.disabled=!coast.checked||!basementVisible;
+  const showCoastCurtain=coastCurtain.checked&&!coastCurtain.disabled;
+  root.querySelector('.coast-curtain-key').hidden=!showCoastCurtain||Math.abs(ct)<=.0001;
   const faultCells=hasLines?traceGeometry.index(scale):null;
   curtainCaption.hidden=!showCurtain;curtainSourceKey.hidden=data.national;
   curtain.disabled=!hasLines;
@@ -312,29 +316,43 @@
   }
   const landPixels=both?new Uint8ClampedArray(pixels.length):pixels;
   if(groundVisible)drawMesh(true,earth,landVertices,groundFaces,landZ,landPixels);
-  let wall=null;
-  if(showCurtain&&Math.abs(ct)>.0001){
-    curtainPanels??=TraceCurtains.panels(data,traceGeometry.segments,elevation,zone,missing,null,marine,fallback);
+  let wall=null,coastWall=null;
+  if((showCurtain||showCoastCurtain)&&Math.abs(ct)>.0001){
     const wallPoint=(p,alt)=>{
       const v=project(p.x,p.y,alt*ex);
       return [(ox+v[0]*scale)*dpr,(oy+v[1]*scale)*dpr,v[2],p.phase];
     };
-    wall=TraceCurtains.rasterize(curtainPanels,lineLayers,sea.checked,wallPoint,W,H,scale,baseZ,dpr);
+    if(showCurtain){
+      curtainPanels??=TraceCurtains.panels(data,traceGeometry.segments,elevation,zone,missing,null,marine,fallback);
+      wall=TraceCurtains.rasterize(curtainPanels,lineLayers,sea.checked,wallPoint,W,H,scale,baseZ,dpr);
+    }
+    if(showCoastCurtain){
+      coastPanels??=TraceCurtains.panels(data,TraceCurtains.coastSegments(data.coast),elevation,zone,missing,null,marine,fallback);
+      if(coastPanels.length)coastWall=TraceCurtains.rasterize(coastPanels,{coast:true,exterior:fillExterior},sea.checked,wallPoint,W,H,scale,baseZ,dpr);
+    }
   }
-  if(both||wall)for(let pos=0;pos<baseZ.length;pos++){
+  if(both||wall||coastWall)for(let pos=0;pos<baseZ.length;pos++){
     const i=4*pos,hasWall=wall&&wall.ink[pos];
     let alpha=both&&landZ[pos]>=baseZ[pos]?landPixels[i+3]/255:0;
     // Keep the projection legible beneath translucent terrain, including the
     // mountain margin where no regional geological surface is available.
     if(hasWall&&alpha>0&&alpha<1&&wall.depth[pos]<landZ[pos])alpha=Math.min(alpha,.37);
-    const wallInFront=hasWall&&(!alpha||wall.depth[pos]>landZ[pos]);
-    if(hasWall&&!wallInFront)TraceCurtains.put(pixels,wall,pos);
+    // Composite both translucent walls and the ground from back to front.
+    let first=hasWall?wall:null,second=null;
+    if(coastWall&&coastWall.ink[pos]){
+      if(!first||coastWall.depth[pos]<=first.depth[pos]){second=first;first=coastWall;}
+      else second=coastWall;
+    }
+    const groundDepth=alpha?landZ[pos]:-Infinity;
+    if(first&&first.depth[pos]<=groundDepth)TraceCurtains.put(pixels,first,pos);
+    if(second&&second.depth[pos]<=groundDepth)TraceCurtains.put(pixels,second,pos);
     if(alpha){
       if(!pixels[i+3])for(let k=0;k<4;k++)pixels[i+k]=landPixels[i+k];
       else if(pixels[i+3]===255)for(let k=0;k<3;k++)pixels[i+k]=landPixels[i+k]*alpha+pixels[i+k]*(1-alpha);
       else TraceCurtains.blend(pixels,i,landPixels.subarray(i,i+3),alpha);
     }
-    if(wallInFront)TraceCurtains.put(pixels,wall,pos);
+    if(first&&first.depth[pos]>groundDepth)TraceCurtains.put(pixels,first,pos);
+    if(second&&second.depth[pos]>groundDepth)TraceCurtains.put(pixels,second,pos);
   }
   ctx.putImageData(img,0,0);ctx.setTransform(dpr,0,0,dpr,0,0);
   const P=(x,y,z)=>{const a=project(x,y,z);return [ox+a[0]*scale,oy+a[1]*scale];};
@@ -541,11 +559,11 @@
  }
  function snapshot(){
    return {national,key:activeKey,view:view.value,frame:frameName(),yaw,pitch,cam:camera?{...camera}:null,
-     scale:vertical.value,plane:mode.value,coast:coast.checked,sea:sea.checked,exterior:exterior.checked,fault:fault.checked,istl:istl.checked,curtain:curtain.checked,hypotheses:alternatives.checked,tour:tourStop};
+     scale:vertical.value,plane:mode.value,coast:coast.checked,coastCurtain:coastCurtain.checked,sea:sea.checked,exterior:exterior.checked,fault:fault.checked,istl:istl.checked,curtain:curtain.checked,hypotheses:alternatives.checked,tour:tourStop};
  }
  function locationURL(s){
    const url=new URL(location.href);
-   for(const k of ['area','place','lon','lat','span','alt','view','z','yaw','pitch','frame','face','coast','sea','outer','mtl','istl','curtain','variants','tour'])url.searchParams.delete(k);
+   for(const k of ['area','place','lon','lat','span','alt','view','z','yaw','pitch','frame','face','coast','coastCurtain','sea','outer','mtl','istl','curtain','variants','tour'])url.searchParams.delete(k);
    if(s.national)url.searchParams.set('area','japan');
    if(s.national&&s.key!=='all')url.searchParams.set('place',s.key);
    if(s.cam && s.key!=='all'){
@@ -560,6 +578,7 @@
    if(Number(s.scale)!==defaultVertical)url.searchParams.set('z',s.scale);
    if(s.plane!=='both')url.searchParams.set('face',s.plane);
    if(!s.coast)url.searchParams.set('coast','0');
+   if(s.coastCurtain===false)url.searchParams.set('coastCurtain','0');
    if(s.sea===false)url.searchParams.set('sea','0');
    if(!s.national&&s.exterior===false)url.searchParams.set('outer','0');
    if(!s.fault)url.searchParams.set('mtl','0');
@@ -626,6 +645,7 @@
    yaw=s.yaw;pitch=s.pitch;view.value=s.view;
    focused=!national&&s.frame==='wells';bosoView=!national&&s.frame==='boso';plainView=!national&&s.frame==='plain';
    vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;exterior.checked=s.exterior!==false;fault.checked=s.fault;istl.checked=s.istl!==false;curtain.checked=s.curtain??!s.national;alternatives.checked=!!s.hypotheses;inspectSequence++;inspect.hidden=true;
+   coastCurtain.checked=s.coastCurtain!==false;
    lastCamera=null;pickPoint=null;syncUI();redraw();
  }
  let pendingAuto=false;
@@ -653,7 +673,7 @@
  function switchDataset(wantNational){
    if(national===wantNational){requestSequence++;pendingAuto=false;notice.hidden=true;return;}
    const target=wantNational?(memo.japan??matchNational()):(memo.kanto??initialKanto);
-   const next={...target,curtain:curtain.checked,fault:fault.checked,istl:istl.checked,hypotheses:alternatives.checked};
+   const next={...target,curtain:curtain.checked,coast:coast.checked,coastCurtain:coastCurtain.checked,fault:fault.checked,istl:istl.checked,hypotheses:alternatives.checked};
    if(next.curtain&&(next.fault||next.istl)){
      if(next.plane==='land')next.plane='both';
      if(Math.abs(next.pitch)>85){next.pitch=Math.sign(next.pitch)*58;next.view='free';}
@@ -712,6 +732,7 @@
  exterior.addEventListener('change',()=>{inspectSequence++;inspect.hidden=true;adjustSettings();});
  sea.addEventListener('change',()=>{inspect.hidden=true;adjustSettings();});
  coast.addEventListener('change',adjustSettings);fault.addEventListener('change',adjustSettings);istl.addEventListener('change',adjustSettings);
+ coastCurtain.addEventListener('change',adjustSettings);
  curtain.addEventListener('change',()=>{
    if(curtain.checked){
      if(mode.value==='land')mode.value='both';
@@ -913,6 +934,7 @@
    const key=stop?stop.key:isJapan?(cam?(place.startsWith('city:')&&cityByName.has(place.slice(5))||place.startsWith('match:')?place:'custom'):'all'):'kanto';
    const f=v==='free'?q.get('frame'):v;
    return {...initialKanto,national:isJapan,key,cam,view:v,frame:['boso','plain','wells'].includes(f)?f:'wide',
+     coastCurtain:q.get('coastCurtain')!=='0',
      yaw:num('yaw',angles[0],-36000,36000),pitch:num('pitch',angles[1],minPitch,maxPitch),scale:String(num('z',defaultVertical,1,30)),
      plane:['both','bottom','land'].includes(q.get('face'))?q.get('face'):'both',coast:q.get('coast')!=='0',sea:q.get('sea')!=='0',exterior:q.get('outer')!=='0',fault:q.get('mtl')!=='0',istl:q.get('istl')!=='0',curtain:q.has('curtain')?q.get('curtain')==='1':!isJapan,hypotheses:q.get('variants')==='1',tour:q.get('tour')};
  }

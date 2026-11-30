@@ -1,10 +1,17 @@
 /* Geometric vertical projections, not inferred dips. Split each trace at the
    edges of the very same terrain triangles used by the surface renderer. */
 const TraceCurtains=(()=>{
+  function* coastSegments(lines){
+    for(const points of lines)for(let i=1;i<points.length;i++){
+      const [x,y]=points[i-1],vx=points[i][0]-x,vy=points[i][1]-y;
+      if(vx||vy)yield {line:'coast',kind:'mapped',x,y,vx,vy,length:Math.hypot(vx,vy),along:0};
+    }
+  }
   function panels(data,segments,ground,base,missing,basementModel,marine,seismicBase=null){
     const {w,h,sw,ne}=data,dx=(ne[0]-sw[0])/(w-1),dy=(ne[1]-sw[1])/(h-1);
     const result=[];
     for(const s of segments){
+      const coast=s.line==='coast';
       const u=(s.x-sw[0])/dx,v=(s.y-sw[1])/dy,du=s.vx/dx,dv=s.vy/dy;
       let lo=0,hi=1;
       for(const [p,d,max] of [[u,du,w-1],[v,dv,h-1]]){
@@ -29,7 +36,7 @@ const TraceCurtains=(()=>{
         if(i<0||j<0)continue;
         const lower=mx-i+my-j<=1;
         const ids=lower?[k,k+1,k+w]:[k+w+1,k+w,k+1];
-        if(ids.some(id=>ground[id]===-32768))continue;
+        if(!coast&&ids.some(id=>ground[id]===-32768))continue;
         const seismic=ids.some(id=>base[id]===missing||(basementModel&&basementModel[id]!==basementModel[ids[0]]));
         if(seismic&&(!seismicBase||ids.some(id=>seismicBase[id]===-32768)))continue;
         function vertex(t){
@@ -37,13 +44,18 @@ const TraceCurtains=(()=>{
           let top=0,bottom=0;
           for(let m=0;m<3;m++){
             const id=ids[m];
-            top+=ground[id]*weights[m]/1000;
+            if(!coast)top+=ground[id]*weights[m]/1000;
             bottom+=(seismic?seismicBase[id]/1000:-base[id]/100)*weights[m];
           }
           return {x:s.x+t*s.vx,y:s.y+t*s.vy,top,bottom,phase:s.along+t*s.length};
         }
-        const a=vertex(t0),b=vertex(t1);
+        let a=vertex(t0),b=vertex(t1);
         if(a.top<=a.bottom&&b.top<=b.bottom)continue;
+        if(coast&&(a.bottom>0||b.bottom>0)){
+          const crossing=vertex(t0+(t1-t0)*a.bottom/(a.bottom-b.bottom));
+          crossing.bottom=0;
+          if(a.bottom>0)a=crossing;else b=crossing;
+        }
         // A few metres of rounding can cross at a thin edge.
         a.bottom=Math.min(a.bottom,a.top);b.bottom=Math.min(b.bottom,b.top);
         result.push({a,b,seismic,line:s.line,kind:s.kind,sea:ids.reduce((count,id)=>count+marine[id],0)>=2});
@@ -54,8 +66,8 @@ const TraceCurtains=(()=>{
   // Normal MTL / ISTL, optional hypothesis, seismic lower edge, and faint
   // infill between inferred-line dashes. The trace on the terrain stays dashed.
   const red=[182,54,44], blue=[32,59,178];
-  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue];
-  const opacity=[0,.53,.53,.28,.9,.18,.18];
+  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue,[49,146,157]];
+  const opacity=[0,.53,.53,.28,.9,.18,.18,.17];
   function rasterize(panels,layers,showSea,toScreen,width,height,scale,baseDepth,dpr=1){
     const depth=new Float32Array(width*height).fill(-Infinity),ink=new Uint8Array(width*height);
     function triangle(a,b,c,kind,color,seismic){
@@ -78,12 +90,14 @@ const TraceCurtains=(()=>{
     }
     for(const panel of panels){
       if(!TectonicLines.visible(panel,layers)||(panel.sea&&!showSea))continue;
+      if(panel.line==='coast'&&panel.seismic&&!layers.exterior)continue;
       const {a,b,kind,line}=panel;
       const at=toScreen(a,a.top),ab=toScreen(a,a.bottom),bt=toScreen(b,b.top),bb=toScreen(b,b.bottom);
       // All top/bottom pairs have the same projected x, in orthographic view.
       at[4]=Math.abs(at[1]-ab[1]);bt[4]=Math.abs(bt[1]-bb[1]);ab[4]=bb[4]=0;
-      const color=kind==='hypothesis'?3:line==='istl'?2:1;
-      triangle(at,ab,bt,kind,color,panel.seismic);triangle(ab,bt,bb,kind,color,panel.seismic);
+      const color=line==='coast'?7:kind==='hypothesis'?3:line==='istl'?2:1;
+      const seismicEdge=panel.seismic&&line!=='coast';
+      triangle(at,ab,bt,kind,color,seismicEdge);triangle(ab,bt,bb,kind,color,seismicEdge);
     }
     return {depth,ink};
   }
@@ -96,5 +110,5 @@ const TraceCurtains=(()=>{
     const color=wall.ink[pos];
     blend(pixels,pos*4,colors[color],opacity[color]);
   }
-  return {panels,rasterize,put,blend};
+  return {coastSegments,panels,rasterize,put,blend};
 })();

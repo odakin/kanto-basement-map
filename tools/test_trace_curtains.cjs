@@ -53,4 +53,23 @@ assert.deepEqual(render(parts,{mtl:true}).ink.filter(Boolean).length,0);
 assert.equal(render(seaParts,{istl:true},false).ink.filter(Boolean).length,0);
 assert.equal(render(parts,{istl:true},true,100).ink.filter(Boolean).length,0);
 assert.equal(TectonicLines.visible({line:'mtl',kind:'hypothesis'},{mtl:true,hypotheses:false}),false);
+// Shoreline rings are disjoint, start at sea level even without a DEM, and
+// end at the same primary or fallback triangle as the visible basement.
+const rings=[[[0,.5],[0,.5],[1,.5]],[[1.5,.5],[2,.5]]];
+const shore=(depths,other=null)=>TraceCurtains.panels(data,TraceCurtains.coastSegments(rings),
+  ground.map(()=>missing),depths,missing,null,flags,other);
+const shoreParts=shore(patchy,seismic);
+assert.ok(shoreParts.some(p=>p.seismic)&&shoreParts.some(p=>!p.seismic));
+for(const p of shoreParts)for(const v of [p.a,p.b]){
+  assert.equal(v.top,0);assert.ok(v.x<=1||v.x>=1.5);
+  assert.ok(Math.abs(v.bottom-(p.seismic?-.5-.2*v.x:-1.1-.1*v.x))<1e-8);
+}
+const coastInk=render(shoreParts,{coast:true,exterior:true}).ink;
+assert.ok(coastInk.includes(7)&&coastInk.every(v=>v===0||v===7));
+assert.ok(render(shoreParts,{coast:true,exterior:false}).ink.filter(Boolean).length<coastInk.filter(Boolean).length);
+assert.ok(render(shoreParts,{coast:true},true,100).ink.every(v=>v===0));
+assert.equal(shore(base.map(()=>-20)).length,0);
+assert.equal(shore(base.map(()=>missing)).length,0);
+const shoreCrossing=shore([-50,50,100,-50,50,100]);
+assert.ok(shoreCrossing.some(p=>p.a.x===.5&&p.a.bottom===0));
 console.log('Both triangle surfaces, model gaps, occlusion, layer switches and line patterns verified.');
