@@ -30,6 +30,7 @@
  const kantoKx=kmDegree*Math.cos(kantoOrigin[1]*Math.PI/180);
  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
  const view=root.querySelector('.km-view'), vertical=root.querySelector('.km-vertical'), coast=root.querySelector('.km-coast');
+ const exterior=root.querySelector('.km-exterior');
  const sea=root.querySelector('.km-sea'),inspect=root.querySelector('.inspect-info');
  const alternatives=root.querySelector('.km-hypotheses'),traceKey=root.querySelector('.mtl-map-key'),hypothesisKey=root.querySelector('.hypothesis-key');
  const istl=root.querySelector('.km-istl'),curtain=root.querySelector('.km-curtain');
@@ -51,7 +52,8 @@
    testContext.fillRect(0,0,1,1);
    return Array.from(testContext.getImageData(0,0,1,1).data).slice(0,3);
  }
- let colors,fg,bg,muted,coastInk,table,offshoreColors;
+ const hatchColor=[124,100,147],exteriorTint=[248,249,246],exteriorWash=.38;
+ let colors,fg,bg,muted,coastInk,table;
  let focused=false,plainView=false,bosoView=false;
  function palette(){
    bg=readColor('--background');fg=readColor('--foreground');muted=readColor('--muted-foreground');
@@ -59,8 +61,9 @@
    colors=[mix(yellow,[245,235,199],.74),mix(green,[148,196,163],.83),mix(blue,[74,163,166],.90),mix(blue,[46,111,151],.88),mix(blue,[44,62,105],.91)];
    coastInk=mix(blue,[36,104,148],.65);
    table=Array.from({length:401},(_,k)=>mix(colors[Math.min(3,Math.floor(k/100))],colors[Math.min(4,Math.floor(k/100)+1)],k===400?1:k%100/100));
-   offshoreColors=Array.from({length:401},(_,i)=>mix([222,211,235],[82,61,123],i/400));
    root.querySelector('.km-ramp').style.background='linear-gradient(to right,'+colors.map(cssColor).join(',')+')';
+   const outsideStops=colors.map(c=>cssColor(mix(c,exteriorTint,exteriorWash)));
+   root.style.setProperty('--outer-depth-ramp','linear-gradient(to right,'+outsideStops.join(',')+')');
  }
  // Fit all local views to the same reference geometry. Using the actual
  // Kanto silhouette keeps margins tight without rescaling each new locality.
@@ -84,26 +87,23 @@
  const dx=(ne[0]-sw[0])/(w-1),dy=(ne[1]-sw[1])/(h-1);
  const zone=new Int16Array(depth),xpos=new Float32Array(w*h),ypos=new Float32Array(w*h);
  const missing=data.missing??-1;
- const elevation=Int16Array.from(heights),marine=data.marine??new Uint8Array(w*h),extra=new Uint8Array(w*h);
+ const elevation=Int16Array.from(heights),marine=data.marine??new Uint8Array(w*h);
  if(!data.national){
    for(let i=0;i<kantoOffshore.length;i+=3){
      const k=kantoOffshore[i];
      if(elevation[k]!==-32768 && elevation[k]>1)continue;
      marine[k]=1;elevation[k]=kantoOffshore[i+1];
-     if(zone[k]===missing){extra[k]=1;zone[k]=Math.round(-kantoOffshore[i+2]/10);}
    }
  }
- const valid=[],faces=[];
+ const fallback=data.national?null:kantoSeismicBase;
+ const seismicDepth=fallback?Float32Array.from(fallback,v=>v===-32768?NaN:-v/10):null;
+ const {primaryFaces:faces,seismicFaces}=CoverageEdge.partition(w,h,zone,missing,fallback);
+ const valid=[],seismicNodes=seismicFaces.length?[...new Set(seismicFaces)]:[];
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
-  const k=j*w+i;xpos[k]=sw[0]+i*dx;ypos[k]=sw[1]+j*dy;
-  if(zone[k]!==missing)valid.push(k);
-  if(i+1<w&&j+1<h){
-   const a=k,b=k+1,c=k+w,d=c+1;
-   if(zone[a]!==missing&&zone[b]!==missing&&zone[c]!==missing&&extra[a]===extra[b]&&extra[a]===extra[c])faces.push(a,b,c);
-   if(zone[b]!==missing&&zone[d]!==missing&&zone[c]!==missing&&extra[b]===extra[d]&&extra[b]===extra[c])faces.push(b,d,c);
-  }
+   const k=j*w+i;xpos[k]=sw[0]+i*dx;ypos[k]=sw[1]+j*dy;
+   if(zone[k]!==missing)valid.push(k);
  }
- const geologicalEdges=data.national?null:CoverageEdge.segments(faces,extra,xpos,ypos);
+ const geologicalEdges=data.national?null:CoverageEdge.segments(faces,null,xpos,ypos);
  // Map samples and well symbols share the same two triangles as the terrain.
  function sampleGrid(x,y,grid,missing){
    const u=(x-sw[0])/dx, v=(y-sw[1])/dy;
@@ -112,16 +112,20 @@
    const a=j*w+i, tx=u-i, ty=v-j;
    const corners=tx+ty<=1 ? [a,a+1,a+w] : [a+w+1,a+w,a+1];
    const weights=tx+ty<=1 ? [1-tx-ty,tx,ty] : [tx+ty-1,1-tx,1-ty];
-   let value=0,source;
+   let value=0;
    for(let n=0;n<3;n++){
      if(weights[n]<=1e-9)continue;
      const k=corners[n];
      if(grid[k]===missing)return null;
-     if(grid===zone&&source!==undefined&&extra[k]!==source)return null;
-     source=extra[k];
      value+=grid[k]*weights[n];
    }
    return value;
+ }
+ function shownDepth(x,y){
+   const local=sampleGrid(x,y,zone,missing);
+   if(local!==null||!fallback||!exterior.checked)return local;
+   const alt=sampleGrid(x,y,fallback,-32768);
+   return alt===null?null:-alt/10;
  }
  const groundZ=(x,y)=>(sampleGrid(x,y,elevation,-32768)??0)/1000;
  const wells=TectonicLines.projectWells(data).map(([name,x,y])=>{
@@ -137,13 +141,13 @@
    if([b,d,c].every(k=>elevation[k]!==-32768))groundFaces.push(b,d,c);
  }
  const earth=Float32Array.from(elevation,v=>v===-32768?NaN:-v/10);
- function gradients(values,nodes,isGround){
+ function gradients(values,nodes,noData){
    const direction=new Float32Array(w*h),squared=new Float32Array(w*h);
    for(const k of nodes){
      const x=k%w,y=Math.floor(k/w),center=values[k];
      const neighbor=(i,j)=>{
        const v=values[clamp(j,0,h-1)*w+clamp(i,0,w-1)];
-       return !Number.isFinite(v)||(!isGround&&v===missing)?center:v;
+       return !Number.isFinite(v)||v===noData?center:v;
      };
      const gx=(neighbor(x+1,y)-neighbor(x-1,y))*.01/(2*dx);
      const gy=(neighbor(x,y+1)-neighbor(x,y-1))*.01/(2*dy);
@@ -151,14 +155,10 @@
    }
    return {direction,squared};
  }
- const groundNormal=gradients(earth,landVertices,true),baseNormal=gradients(zone,valid,false);
+ const groundNormal=gradients(earth,landVertices,NaN),baseNormal=gradients(zone,valid,missing);
+ const outerNormal=seismicDepth?gradients(seismicDepth,seismicNodes,NaN):null;
  // Sample the overlay inside terrain triangles so it follows relief and occlusion.
  const traceGeometry=TectonicLines.forGrid(data);
- let fallback=null;
- if(!data.national){
-   fallback=new Int16Array(w*h).fill(-32768);
-   for(let i=0;i<kantoCurtainBase.length;i+=2)fallback[kantoCurtainBase[i]]=kantoCurtainBase[i+1];
- }
  let curtainPanels=null;
  const screenX=new Float32Array(w*h),screenY=new Float32Array(w*h),screenZ=new Float32Array(w*h),light=new Float32Array(w*h);
  return function frame(){
@@ -174,9 +174,11 @@
   const groundVisible=mode.value!=='bottom',basementVisible=mode.value!=='land',both=groundVisible&&basementVisible;
   root.querySelector('.surface-label').hidden=!groundVisible;
   root.querySelector('.guide-key').hidden=!both;
-  const bottomName=data.national?'地震基盤':'堆積層の底';
+  const fillExterior=!!fallback&&exterior.checked;
+  const bottomName=data.national?'地震基盤':fillExterior?'基盤面':'地質基盤';
   const topName=sea.checked?'地表・海底':'地表';
-  root.querySelector('.sea-key').hidden=!sea.checked;root.querySelector('.seabed-key').hidden=!groundVisible;root.querySelector('.seismic-key').hidden=data.national||!basementVisible;
+  root.querySelector('.seabed-key').hidden=!sea.checked||!groundVisible;
+  root.querySelector('.seismic-key').hidden=!fillExterior||!basementVisible;
   root.querySelector('.map-head h2').textContent=both?topName+'と'+bottomName:groundVisible?topName:bottomName;
   root.querySelector('.contour-key').hidden=!basementVisible;
   root.querySelector('.coverage-key').hidden=!geologicalEdges||!basementVisible;
@@ -235,11 +237,12 @@
   const img=ctx.createImageData(W,H),pixels=img.data;
   const baseZ=new Float32Array(W*H).fill(-Infinity);
   const landZ=new Float32Array(W*H).fill(-Infinity);
-  function drawMesh(isLand,values,nodes,triangles,zbuffer,output){
+  const exteriorPixel=fillExterior?new Uint8Array(W*H):null;
+  function drawMesh(isLand,values,nodes,triangles,zbuffer,output,outer=false){
+   const normal=isLand?groundNormal:outer?outerNormal:baseNormal;
    for(const k of nodes){
     const pt=project(xpos[k],ypos[k],-values[k]*.01*ex);
     screenX[k]=(ox+pt[0]*scale)*dpr;screenY[k]=(oy+pt[1]*scale)*dpr;screenZ[k]=pt[2];
-    const normal=isLand?groundNormal:baseNormal;
     light[k]=(isLand?.68:.82)+(isLand?.44:.24)*(normal.direction[k]*ex+.80)/Math.sqrt(1+normal.squared[k]*ex*ex);
    }
    for(let f=0;f<triangles.length;f+=3){
@@ -261,12 +264,13 @@
     if(pu<-.00001||pv<-.00001||pu+pv>1.00001)continue;
     const pos=py*W+px,z=screenZ[a]+pu*dz1+pv*dz2;if(z<=zbuffer[pos])continue;
     zbuffer[pos]=z;
+    if(exteriorPixel&&!isLand)exteriorPixel[pos]=outer?1:0;
     const dep=values[a]+pu*kd1+pv*kd2,rem=Math.abs(dep-50*Math.round(dep/50));
     let lit=light[a]+pu*l1+pv*l2;
     const mapX=xpos[a]+pu*(xpos[b]-xpos[a])+pv*(xpos[c]-xpos[a]);
     const mapY=ypos[a]+pu*(ypos[b]-ypos[a])+pv*(ypos[c]-ypos[a]);
     const idx=4*pos;
-    let rgb,opacity=1;
+    let rgb,opacity=1,hatching=0;
     if(isLand){
      const elev=-dep*10;
      rgb=offshore?[160,201,220]:elev<100?[218,192,138]:elev<350?[191,179,128]:[157,159,113];
@@ -277,15 +281,30 @@
      opacity=both ? .40+.20*grid : 1;
     }else{
      if(dep>4&&gradient>.045)lit*=1-.26*clamp(1-rem/(gradient*.68+.01),0,1);
-     rgb=(extra[a]?offshoreColors:table)[clamp(Math.round(dep),0,400)];
+     rgb=table[clamp(Math.round(dep),0,400)];
+     if(outer){
+       const phase=(mapX+mapY)*scale*.7071;
+       const distance=Math.abs(phase-12*Math.round(phase/12));
+       hatching=.25*Math.max(0,1-distance/.95);
+     }
     }
     const ink=nearby?TectonicLines.mark(nearby,mapX,mapY,scale,lineLayers):null;
-    for(let i=0;i<3;i++)output[idx+i]=ink?ink[i]:rgb[i]*lit;
+    for(let i=0;i<3;i++){
+     let channel=rgb[i]*lit;
+     if(outer){
+      // Keep the surface opaque and its height unchanged. Lightness encodes
+      // source independently of hill shading, face visibility and depth tests.
+      channel=channel*(1-exteriorWash)+exteriorTint[i]*exteriorWash;
+      channel=channel*(1-hatching)+hatchColor[i]*hatching;
+     }
+     output[idx+i]=ink?ink[i]:channel;
+    }
     output[idx+3]=ink?255:Math.round(255*opacity);
    }
    }
   }
   if(basementVisible){
+    if(fillExterior)drawMesh(false,seismicDepth,seismicNodes,seismicFaces,baseZ,pixels,true);
     drawMesh(false,zone,valid,faces,baseZ,pixels);
     if(geologicalEdges)CoverageEdge.render(geologicalEdges,screenX,screenY,screenZ,pixels,baseZ,W,H,dpr,scale);
   }
@@ -293,7 +312,7 @@
   if(groundVisible)drawMesh(true,earth,landVertices,groundFaces,landZ,landPixels);
   let wall=null;
   if(showCurtain&&Math.abs(ct)>.0001){
-    curtainPanels??=TraceCurtains.panels(data,traceGeometry.segments,elevation,zone,missing,extra,marine,fallback);
+    curtainPanels??=TraceCurtains.panels(data,traceGeometry.segments,elevation,zone,missing,null,marine,fallback);
     const wallPoint=(p,alt)=>{
       const v=project(p.x,p.y,alt*ex);
       return [(ox+v[0]*scale)*dpr,(oy+v[1]*scale)*dpr,v[2],p.phase];
@@ -329,9 +348,12 @@
    const x=(u*ca-far*sa)/stretch,y=u*sa+far*ca;
    if(!hit&&(x<sw[0]||x>ne[0]||y<sw[1]||y>ne[1]))return null;
    const nearest=clamp(Math.round((y-sw[1])/dy),0,h-1)*w+clamp(Math.round((x-sw[0])/dx),0,w-1);
+   const local=sampleGrid(x,y,zone,missing);
+   const pickBase=hit&&baseZ[iy*W+ix]>landZ[iy*W+ix];
+   const usingExterior=fillExterior&&(pickBase?!!exteriorPixel[iy*W+ix]:local===null&&shownDepth(x,y)!==null);
    return {lon:origin[0]+x/gridKx,lat:origin[1]+y/kmDegree,altitude:hit?-v*ct+z*st:0,
-     hit,emptyBasement:!hit,marine:!!marine[nearest],seismic:data.national||!!extra[nearest],
-     surface:sampleGrid(x,y,elevation,-32768),base:sampleGrid(x,y,zone,missing)};
+     hit,emptyBasement:!hit,marine:!!marine[nearest],seismic:data.national||usingExterior,usingExterior,
+     surface:sampleGrid(x,y,elevation,-32768),local,base:shownDepth(x,y)};
   };
   function path(points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();}
   function depthGuide(top,bottom){
@@ -378,7 +400,7 @@
   for(const [name,x,y] of [...data.places].sort((a,b)=>['東京','千葉','横浜','水戸','熊谷','東京湾','房総半島','川越'].indexOf(a[0])-['東京','千葉','横浜','水戸','熊谷','東京湾','房総半島','川越'].indexOf(b[0]))){
    const water=name==='東京湾',region=name==='房総半島',area=water||region;
    if(water&&!coast.checked)continue;
-   const dep=sampleGrid(x,y,zone,missing);
+   const dep=shownDepth(x,y);
    const top=P(x,y,groundZ(x,y)*ex);
    const bottom=dep===null?null:P(x,y,-dep*.01*ex);
    if(!groundVisible && !bottom)continue;
@@ -517,11 +539,11 @@
  }
  function snapshot(){
    return {national,key:activeKey,view:view.value,frame:frameName(),yaw,pitch,cam:camera?{...camera}:null,
-     scale:vertical.value,plane:mode.value,coast:coast.checked,sea:sea.checked,fault:fault.checked,istl:istl.checked,curtain:curtain.checked,hypotheses:alternatives.checked,tour:tourStop};
+     scale:vertical.value,plane:mode.value,coast:coast.checked,sea:sea.checked,exterior:exterior.checked,fault:fault.checked,istl:istl.checked,curtain:curtain.checked,hypotheses:alternatives.checked,tour:tourStop};
  }
  function locationURL(s){
    const url=new URL(location.href);
-   for(const k of ['area','place','lon','lat','span','alt','view','z','yaw','pitch','frame','face','coast','sea','mtl','istl','curtain','variants','tour'])url.searchParams.delete(k);
+   for(const k of ['area','place','lon','lat','span','alt','view','z','yaw','pitch','frame','face','coast','sea','outer','mtl','istl','curtain','variants','tour'])url.searchParams.delete(k);
    if(s.national)url.searchParams.set('area','japan');
    if(s.national&&s.key!=='all')url.searchParams.set('place',s.key);
    if(s.cam && s.key!=='all'){
@@ -537,6 +559,7 @@
    if(s.plane!=='both')url.searchParams.set('face',s.plane);
    if(!s.coast)url.searchParams.set('coast','0');
    if(s.sea===false)url.searchParams.set('sea','0');
+   if(!s.national&&s.exterior===false)url.searchParams.set('outer','0');
    if(!s.fault)url.searchParams.set('mtl','0');
    if(s.istl===false)url.searchParams.set('istl','0');
    const defaultCurtain=!s.national;
@@ -567,6 +590,7 @@
  }
  function syncUI(){
    root.querySelector('.place-tools').hidden=!national;
+   root.querySelector('.exterior-option').hidden=national;
    root.querySelector('.move-tools').hidden=!national||activeKey==='all';
    const steps=currentTour(),step=steps.findIndex(s=>s.key===tourStop);
    root.querySelector('.trace-stop-name').textContent=step>=0?steps[step].label:'';
@@ -599,7 +623,7 @@
    activeData=national?(renderedGrid??{national:true}):kantoModel;
    yaw=s.yaw;pitch=s.pitch;view.value=s.view;
    focused=!national&&s.frame==='wells';bosoView=!national&&s.frame==='boso';plainView=!national&&s.frame==='plain';
-   vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;fault.checked=s.fault;istl.checked=s.istl!==false;curtain.checked=s.curtain??!s.national;alternatives.checked=!!s.hypotheses;inspectSequence++;inspect.hidden=true;
+   vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;exterior.checked=s.exterior!==false;fault.checked=s.fault;istl.checked=s.istl!==false;curtain.checked=s.curtain??!s.national;alternatives.checked=!!s.hypotheses;inspectSequence++;inspect.hidden=true;
    lastCamera=null;pickPoint=null;syncUI();redraw();
  }
  let pendingAuto=false;
@@ -683,6 +707,7 @@
  for(const b of scaleButtons)b.addEventListener('click',()=>{vertical.value=b.dataset.scale;adjustSettings();});
  vertical.addEventListener('input',()=>{interacting();scaleUI();redraw();});
  vertical.addEventListener('change',adjustSettings);
+ exterior.addEventListener('change',()=>{inspectSequence++;inspect.hidden=true;adjustSettings();});
  sea.addEventListener('change',()=>{inspect.hidden=true;adjustSettings();});
  coast.addEventListener('change',adjustSettings);fault.addEventListener('change',adjustSettings);istl.addEventListener('change',adjustSettings);
  curtain.addEventListener('change',()=>{
@@ -851,8 +876,8 @@
      if(!sample||(!sample.hit&&!sample.emptyBasement)){inspect.hidden=true;return;}
      const height=v=>v==null?'データなし':(v<0?'海面下 ':'標高 ')+Math.abs(Math.round(v)).toLocaleString('ja-JP')+' m';
      const base=sample.base==null?null:-sample.base*10;
-     const geological=!sample.seismic&&!national;
-     const localBase=base===null?'復元範囲外':height(base);
+     const geological=!national;
+     const localBase=sample.local===null?'復元範囲外':height(-sample.local*10);
      const surfaceName=sample.marine?'海底 ':'地表 ';
      const localReading=surfaceName+height(sample.surface)+' ／ 地質基盤 '+localBase;
      inspect.textContent=geological?localReading:'表示面の概算　'+surfaceName+height(sample.surface)+' ／ 地震基盤 '+height(base);
@@ -860,7 +885,7 @@
      const seq=++inspectSequence;
      JapanAtlas.cellAt(sample.lon,sample.lat).then(cell=>{
        if(seq!==inspectSequence||inspect.hidden)return;
-       if(geological)inspect.textContent=localReading+' ／ 地震基盤（J-SHIS） '+(cell?height(cell.basement):'データなし');
+       if(geological)inspect.textContent=localReading+' ／ 地震基盤（J-SHIS） '+(cell?height(cell.basement):'データなし')+(sample.usingExterior?'〔補完面〕':'');
        else if(cell)inspect.textContent='約1 kmメッシュ（1 m丸め）　'+(cell.marine?'海底 ':'地表 ')+height(cell.surface)+' ／ 地震基盤 '+height(cell.basement);
      }).catch(()=>{ /* Keep the local reading if the comparison is unavailable. */ });
    }
@@ -887,7 +912,7 @@
    const f=v==='free'?q.get('frame'):v;
    return {...initialKanto,national:isJapan,key,cam,view:v,frame:['boso','plain','wells'].includes(f)?f:'wide',
      yaw:num('yaw',angles[0],-36000,36000),pitch:num('pitch',angles[1],minPitch,maxPitch),scale:String(num('z',defaultVertical,1,30)),
-     plane:['both','bottom','land'].includes(q.get('face'))?q.get('face'):'both',coast:q.get('coast')!=='0',sea:q.get('sea')!=='0',fault:q.get('mtl')!=='0',istl:q.get('istl')!=='0',curtain:q.has('curtain')?q.get('curtain')==='1':!isJapan,hypotheses:q.get('variants')==='1',tour:q.get('tour')};
+     plane:['both','bottom','land'].includes(q.get('face'))?q.get('face'):'both',coast:q.get('coast')!=='0',sea:q.get('sea')!=='0',exterior:q.get('outer')!=='0',fault:q.get('mtl')!=='0',istl:q.get('istl')!=='0',curtain:q.has('curtain')?q.get('curtain')==='1':!isJapan,hypotheses:q.get('variants')==='1',tour:q.get('tour')};
  }
  function restoreEntry(entry,opening=false){
    clearTimeout(wheelEnd);gestureOrigin=null;pointers.clear();gesture=null;pivotMark.hidden=true;

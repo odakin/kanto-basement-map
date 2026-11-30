@@ -187,3 +187,5 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 .curtain-source-key{color:#6a4281}
 
 .coverage-key{display:inline-flex;align-items:center;gap:.4rem}.coverage-key i{display:inline-block;width:24px;border-top:2px dashed #394041}.boundary-table{width:100%;border-collapse:collapse;margin:.55rem 0;font-size:.85rem;font-variant-numeric:tabular-nums}.boundary-table caption{text-align:left;color:var(--muted-foreground);margin-bottom:.3rem}.boundary-table td,.boundary-table th{border-bottom:1px solid var(--line);padding:.2rem .3rem;text-align:right}.boundary-table th:first-child{text-align:left}
+
+.seismic-key i{display:inline-block;width:42px;height:9px;margin-right:5px;vertical-align:middle;background:repeating-linear-gradient(135deg,transparent 0 7px,#866f9940 7px 8px),var(--outer-depth-ramp);border-radius:2px}

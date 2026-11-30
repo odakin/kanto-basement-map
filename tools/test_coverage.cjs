@@ -15,3 +15,12 @@ const pairs=outline.map(e=>[e.a,e.b].sort().join(':')).sort();
 assert.deepEqual(Array.from(pairs),['0:1','0:2','1:3','2:3']);
 assert.equal(outline.reduce((total,e)=>total+e.length,0),4);
 assert.equal(edge.segments([0,1,2],[1,1,1],x,y).length,0);
+
+// Each triangle is drawn exactly once using a single horizon. At shared XY
+// vertices the fallback uses its own elevation, not the geological value.
+const elevations=[-1300,-1310,-1320,-1330];
+const {primaryFaces,seismicFaces}=edge.partition(2,2,[150,150,150,-1],-1,elevations);
+assert.deepEqual(Array.from(primaryFaces),[0,1,2]);
+assert.deepEqual(Array.from(seismicFaces),[1,3,2]);
+assert.equal(edge.partition(2,2,[150,150,150,-1],-1,[-1300,-1310,-1320,-32768]).seismicFaces.length,0);
+assert.equal(edge.partition(2,2,[-1,-1,-1,-1],-1,null).primaryFaces.length,0);

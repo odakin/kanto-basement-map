@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=extent11">
+  <link rel="stylesheet" href="map.css?v=pale13">
   <script defer src="model.js?v=wide"></script><script defer src="elevation.js?v=wide"></script>
-  <script defer src="kanto-sea.js"></script><script defer src="kanto-curtain-base.js"></script>
-  <script defer src="japan.js?v=coast6"></script><script defer src="mtl-traces.js"></script><script defer src="istl-traces.js"></script><script defer src="tectonic-lines.js"></script><script defer src="trace-curtains.js?v=kanto10"></script><script defer src="coverage.js"></script><script defer src="map.js?v=extent11"></script>
+  <script defer src="kanto-sea.js"></script><script defer src="kanto-seismic-base.js"></script>
+  <script defer src="japan.js?v=coast6"></script><script defer src="mtl-traces.js"></script><script defer src="istl-traces.js"></script><script defer src="tectonic-lines.js"></script><script defer src="trace-curtains.js?v=2"></script><script defer src="coverage.js?v=2"></script><script defer src="map.js?v=pale13"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -52,12 +52,12 @@
         <noscript>この立体地図を表示するにはJavaScriptを有効にしてください。</noscript>
       </div>
       <div class="map-key">
-        <span class="depth-legend"><span>海面下</span><b>0</b><i class="km-ramp"></i><b>4 km以上</b></span>
+        <span class="depth-legend"><span>基盤の深さ</span><b>海面以上</b><i class="km-ramp"></i><b>海面下4 km以上</b></span>
         <span class="surface-label"><i class="swatch-ground"></i>陸の地表</span>
         <span class="contour-key">等深線 500 mごと</span>
         <span class="coverage-key"><i></i>地質基盤の復元範囲端</span>
       </div>
-      <div class="sea-key"><span class="seabed-key">青い格子は海底面</span><span class="seismic-key">紫は海域の地震基盤（J-SHIS）</span></div>
+      <div class="sea-key"><span class="seabed-key">青い格子は海底面</span><span class="seismic-key"><i aria-hidden="true"></i>淡色・斜線は範囲外の地震基盤（J-SHIS）</span></div>
       <span class="guide-key"><i></i>赤い縦の点線は地点直下の基盤まで</span>
       <div class="mtl-map-key" aria-label="構造線の凡例"><span class="trace-id key-mtl"><i></i>中央構造線</span><span class="trace-id key-istl"><i></i>糸魚川―静岡構造線</span>
           <div class="trace-symbol"><i class="mtl-mapped"></i>実線　地質図に明示</div>
@@ -108,6 +108,7 @@
       </section>
       <fieldset class="overlays"><legend>地図に重ねる</legend>
         <label><span><i class="coast-mark"></i>海岸線</span><input type="checkbox" class="km-coast" checked></label>
+        <label class="exterior-option"><span>範囲外の基盤面を補う</span><input type="checkbox" class="km-exterior" checked></label>
         <label><span><i class="sea-mark"></i>海域の地形・基盤</span><input type="checkbox" class="km-sea" checked></label>
       </fieldset>
 
@@ -116,14 +117,14 @@
   <details id="sources">
     <summary>地図の読み方・データの出典</summary>
     <div class="notes"><div><h2>どこまで取り除いたか</h2>
-<p>青緑の面は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
-<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。富士山、伊豆半島、房総半島南端、北関東の山地など、原図の外側の陸域では現在の地表を表示します。東京湾などで原図が基盤を示す海域にはその面を使い、図の外の海域には全国モデルの地震基盤を紫色で併記します。海底面の高さは全国モデルのS0です。種類の異なる基盤面の間に隙間を残しています。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
+<p>灰色の破線の内側は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
+<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。復元範囲の外は、陸域・海域ともに防災科研 J-SHIS V4 の地震基盤標高（E29）で補っています。深さを示す色の順序は共通です。出典が変わる外側の面だけ色を淡くし、細い斜線を重ねています。面は同じ格子の辺まで描き、境目に両モデルの標高差を残しています。「範囲外の基盤面を補う」で表示を切り替えられます。海底の標高は同じモデルのS0です。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
 <div><h2>糸魚川―静岡構造線を読む</h2>
 <p>青線はフォッサマグナ西縁の地質境界です。北端では産総研の5万分の1「糸魚川」図7.2と「小滝」図2.2で、横川断層の実線と伏在線を読み分けました。横切る別の断層でずれる場所は途切れたままです。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10014_2018_D.pdf">「糸魚川」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10019_2010_D.pdf">「小滝」</a></p>
 <p>白馬・大町から諏訪・白州方面の破線は、防災科研研究資料245号の図3.2-2（小坂、1984）を広域用に読み取った概略経路です。この区間の位置は数km単位で見てください。安曇野から塩尻にかけての盆地では新しい堆積層が厚く、境界の位置には異なる解釈があります。<a href="https://www.j-map.bosai.go.jp/j-map/result/tn_245/html/html/3-2.html">防災科研の図と解説</a> ／ <a href="https://cdn.gsj.jp/ld/zfk/zfkdoc/1162/1162.html">産総研の5万分の1地質図幅解説</a></p>
 <p>南部は産総研「南部」図2.1・図11.1をもとに、20万分の1シームレス地質図V2の実在断層と位置・方向を照合できた部分を実線、伏在・概略部分を破線にしました。静岡市街以南と日本海側の未確認延長は図示を止めています。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08079_2014_D.pdf">「南部」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08089_1990_D.pdf">「清水」VIII.1.3</a></p>
-<p>カーテンは地表の線を基盤まで真下に下ろす幾何学表示です。推定区間は地表の破線に合わせて帯の濃さを変えています。関東図で地質基盤の値を得られない陸上区間は、防災科研 J-SHIS V4 の地震基盤標高（E29）で帯の下端だけを補い、紫の縁で区別しています。どちらの値も得られない区間は空白です。「清水」図幅では、糸魚川―静岡構造線の断層面が西へ約25〜70度傾く例が報告されています。</p></div><div><h2>宇都宮の南に見える範囲の端</h2>
-<p>東経139.868度付近では、地質基盤の復元面が原図の北端（北緯36.5度付近）で途切れます。地図の灰色の破線はこの面の外縁です。外側では地表の標高が続きます。欠測を深さ0に置き換えたり、地質基盤と地震基盤をつないで埋めたりはしていません。</p>
+<p>カーテンは地表の線を基盤まで真下に下ろす幾何学表示です。推定区間は地表の破線に合わせて帯の濃さを変えています。関東図で地質基盤の値を得られない陸上区間は、防災科研 J-SHIS V4 の地震基盤標高（E29）で帯の下端を補い、紫の縁で区別しています。どちらの値も得られない区間は空白です。「清水」図幅では、糸魚川―静岡構造線の断層面が西へ約25〜70度傾く例が報告されています。</p></div><div><h2>宇都宮の南に見える範囲の端</h2>
+<p>東経139.868度付近では、地質基盤の復元面が原図の北端（北緯36.5度付近）で途切れます。地図の灰色の破線はこの面の外縁です。外側の淡色・斜線の部分はJ-SHISの地震基盤です。二つの面にはそれぞれのモデルの標高を使っています。</p>
 <table class="boundary-table"><caption>同じ経度の近接する格子点。数値は海面下の深さ。</caption>
 <thead><tr><th scope="col">北緯</th><th scope="col">先新第三系の上面</th><th scope="col">J-SHIS 地震基盤</th></tr></thead>
 <tbody><tr><th scope="row">36.47785°</th><td>1,500 m</td><td>1,376 m</td></tr><tr><th scope="row">36.48892°</th><td>1,500 m</td><td>1,370 m</td></tr><tr><th scope="row">36.50000°（直北）</th><td>復元範囲外</td><td>1,316 m</td></tr><tr><th scope="row">36.51108°</th><td>復元範囲外</td><td>1,262 m</td></tr></tbody></table>

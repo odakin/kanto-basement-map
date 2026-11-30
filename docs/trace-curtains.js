@@ -30,7 +30,7 @@ const TraceCurtains=(()=>{
         const lower=mx-i+my-j<=1;
         const ids=lower?[k,k+1,k+w]:[k+w+1,k+w,k+1];
         if(ids.some(id=>ground[id]===-32768))continue;
-        const seismic=ids.some(id=>base[id]===missing||basementModel[id]!==basementModel[ids[0]]);
+        const seismic=ids.some(id=>base[id]===missing||(basementModel&&basementModel[id]!==basementModel[ids[0]]));
         if(seismic&&(!seismicBase||ids.some(id=>seismicBase[id]===-32768)))continue;
         function vertex(t){
           const a=u+t*du-i,b=v+t*dv-j,weights=lower?[1-a-b,a,b]:[a+b-1,1-a,1-b];

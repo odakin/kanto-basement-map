@@ -1,5 +1,5 @@
-// Rebuild the additional curtain endpoints from the J-SHIS V4 detailed tiles
-// already distributed with the atlas. Decode only tiles intersecting a trace.
+// Sample the full regional grid from the same detailed S0/E29 tiles as the national view.
+// Output is E29 elevation in metres; -32768 denotes missing data.
 const fs = require('node:fs');
 const path = require('node:path');
 const vm = require('node:vm');
@@ -7,15 +7,8 @@ const zlib = require('node:zlib');
 
 const docs = path.resolve(__dirname, '../docs');
 const context = vm.createContext({});
-for (const name of ['model', 'mtl-traces', 'istl-traces', 'tectonic-lines']) {
-  vm.runInContext(fs.readFileSync(path.join(docs, name+'.js'), 'utf8'), context);
-}
-const {model, cells} = vm.runInContext(
-  '({ model:kantoModel, cells:TectonicLines.forGrid(kantoModel).index(1) })', context);
-const vertices = new Set();
-for (const cell of cells.keys()) {
-  for (const delta of [0, 1, model.w, model.w+1]) vertices.add(cell+delta);
-}
+vm.runInContext(fs.readFileSync(path.join(docs,'model.js'),'utf8'),context);
+const model=vm.runInContext('kantoModel',context);
 const cache = new Map();
 function tileAt(tx, ty) {
   const group = Math.floor(tx/4)+'-'+Math.floor(ty/4);
@@ -38,8 +31,8 @@ function tileAt(tx, ty) {
   return cache.get(group).get(tx+100*ty);
 }
 const ky = Math.PI*6371.0088/180, kx = ky*Math.cos(35.8*Math.PI/180);
-const samples = [];
-for (const k of [...vertices].sort((a,b)=>a-b)) {
+const samples = new Int16Array(model.w*model.h).fill(-32768);
+for (let k=0; k<samples.length; k++) {
   const x = model.sw[0] + (k%model.w)*(model.ne[0]-model.sw[0])/(model.w-1);
   const y = model.sw[1] + Math.floor(k/model.w)*(model.ne[1]-model.sw[1])/(model.h-1);
   const gx = Math.floor((39.94+x/kx)*80), gy = Math.floor((35.8+y/ky)*120);
@@ -47,9 +40,9 @@ for (const k of [...vertices].sort((a,b)=>a-b)) {
   if (!tile) continue;
   const offset = 4*((gy%80)*80 + gx%80);
   const bedrock = tile.readInt16LE(offset+2);
-  if (bedrock !== -32768) samples.push(k, bedrock);
+  samples[k]=bedrock;
 }
-fs.writeFileSync(path.join(docs,'kanto-curtain-base.js'),
-  '// Grid index and seismic basement elevation (J-SHIS V4 E29, metres). Curtain endpoints only.\n'+
-  'const kantoCurtainBase = '+JSON.stringify(samples)+';\n');
-console.log(samples.length/2+' J-SHIS values along the regional traces');
+fs.writeFileSync(path.join(docs,'kanto-seismic-base.js'),
+  '// J-SHIS V4 E29 on the Kanto grid. Metres above sea level; -32768 = no data.\n'+
+  'const kantoSeismicBase = '+JSON.stringify(Array.from(samples))+';\n');
+console.log(samples.filter(v=>v!==-32768).length+'/'+samples.length+' regional J-SHIS elevations');

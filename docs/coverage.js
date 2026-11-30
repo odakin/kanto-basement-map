@@ -1,11 +1,25 @@
 // Boundaries of the geological surface, taken from the actual triangles that
 // are drawable. Missing samples and alternate offshore models are not faces.
 const CoverageEdge=(()=>{
+  // Complementary triangle domains share XY edges, but each triangle uses
+  // elevations from just one source, including both vertices at the seam.
+  function partition(w,h,primary,missing,seismic){
+    const primaryFaces=[],seismicFaces=[];
+    function triangle(a,b,c){
+      if(primary[a]!==missing&&primary[b]!==missing&&primary[c]!==missing)primaryFaces.push(a,b,c);
+      else if(seismic&&seismic[a]!==-32768&&seismic[b]!==-32768&&seismic[c]!==-32768)seismicFaces.push(a,b,c);
+    }
+    for(let j=0;j<h-1;j++)for(let i=0;i<w-1;i++){
+      const a=j*w+i,b=a+1,c=a+w,d=c+1;
+      triangle(a,b,c);triangle(b,d,c);
+    }
+    return {primaryFaces,seismicFaces};
+  }
   function segments(faces,source,x,y){
-    const edges=new Map(),n=source.length;
+    const edges=new Map(),n=x.length;
     for(let f=0;f<faces.length;f+=3){
       const a=faces[f],b=faces[f+1],c=faces[f+2];
-      if(source[a]||source[b]||source[c])continue;
+      if(source&&(source[a]||source[b]||source[c]))continue;
       for(const [u,v] of [[a,b],[b,c],[c,a]]){
         const key=Math.min(u,v)*n+Math.max(u,v);
         if(edges.has(key))edges.delete(key);else edges.set(key,[u,v]);
@@ -46,5 +60,5 @@ const CoverageEdge=(()=>{
       }
     }
   }
-  return {segments,render};
+  return {partition,segments,render};
 })();
