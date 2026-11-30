@@ -1,0 +1,42 @@
+// Run with node tools/test_trace_curtains.cjs; no browser or downloads needed.
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const vm=require('node:vm');
+
+const ctx=vm.createContext({mtlTraces:[],istlTraces:[],kantoModel:{fault:[],wells:[]}});
+for(const name of ['tectonic-lines','trace-curtains']){
+  vm.runInContext(fs.readFileSync(path.join(__dirname,'../docs',name+'.js'),'utf8'),ctx);
+}
+const {TraceCurtains,TectonicLines}=vm.runInContext('({TraceCurtains,TectonicLines})',ctx);
+const data={sw:[0,0],ne:[2,1],w:3,h:2};
+const ground=[100,200,300,300,400,500], base=[100,110,120,120,130,140];
+const flags=[0,0,0,0,0,0], missing=-32768;
+const segment={x:-1,y:.5,vx:4,vy:0,length:4,along:0,line:'istl',kind:'inferred'};
+const panels=(heights=ground,depths=base,sources=flags,marine=flags)=>
+  TraceCurtains.panels(data,[segment],heights,depths,missing,sources,marine);
+
+const parts=panels();
+assert.equal(parts.length,4); // Two triangles per cell; the line is clipped at the grid edges.
+for(const p of parts)for(const v of [p.a,p.b]){
+  assert.ok(v.x>=0&&v.x<=2);
+  assert.ok(Math.abs(v.top-(.2+.1*v.x))<1e-8);
+  assert.ok(Math.abs(v.bottom-(-1.1-.1*v.x))<1e-8);
+}
+assert.ok(panels(ground,[...base.slice(0,2),missing,...base.slice(3,5),missing]).every(p=>p.b.x<=1));
+assert.ok(panels(ground,base,[0,0,1,0,0,1]).every(p=>p.b.x<=1));
+const width=46,height=36;
+const screen=(p,z)=>[3+p.x*18,9-z*13,z*.1,p.phase];
+const ocean=[1,1,1,1,1,1],seaParts=panels(ground,base,flags,ocean);
+function render(list,layers={istl:true},sea=true,front=-Infinity){
+  return TraceCurtains.rasterize(list,layers,sea,screen,width,height,18,new Float32Array(width*height).fill(front));
+}
+const dashed=render(parts).ink.filter(Boolean).length;
+const solid=render(parts.map(p=>({...p,kind:'mapped'}))).ink.filter(Boolean).length;
+assert.ok(solid>dashed&&dashed>0);
+assert.ok(render(parts).ink.every(color=>color===0||color===2));
+assert.deepEqual(render(parts,{mtl:true}).ink.filter(Boolean).length,0);
+assert.equal(render(seaParts,{istl:true},false).ink.filter(Boolean).length,0);
+assert.equal(render(parts,{istl:true},true,100).ink.filter(Boolean).length,0);
+assert.equal(TectonicLines.visible({line:'mtl',kind:'hypothesis'},{mtl:true,hypotheses:false}),false);
+console.log('Both triangle surfaces, model gaps, occlusion, layer switches and line patterns verified.');

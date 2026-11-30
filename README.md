@@ -8,4 +8,6 @@
 
 [全国で中央構造線をたどる](https://odakin.github.io/kanto-basement-map/?area=japan&place=mtl) では、産総研の実在断層と岩石分布を照合した部分を実線、伏在・推定・概略位置を破線で表示します。延長に複数の見方がある部分は点線で追加表示できます。全国トレースの出典と区分は地図の「読み方・データの出典」に、再生成用の原図区間は `tools/mtl-source-spans.tsv` にあります。
 
+[糸魚川―静岡構造線を南へたどる](https://odakin.github.io/kanto-basement-map/?area=japan&place=istl) では、中央構造線を赤、糸魚川―静岡構造線を青で表示します。実線は原図に明示された区間、破線は伏在・推定・広域図の概略経路です。「基盤までカーテンを下ろす」は各トレースを真下へ投影して地表と基盤を結ぶ表示で、初期状態はオフです。糸静線の原図と読取区間は `tools/istl-source-spans.json`、再生成手順は `tools/build_istl.py` にあります。
+
 単独の静的サイトです。手元では `docs/index.html` をブラウザーで開けます。

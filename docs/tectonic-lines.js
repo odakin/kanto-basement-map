@@ -1,12 +1,13 @@
 /* Geographic coordinates for the national overlay, prepared from the sources
    listed under the map. The original Kanto study is already in local km. */
-const MedianTectonicLine=(()=>{
+const TectonicLines=(()=>{
   const ky=Math.PI*6371.0088/180, kantoKx=ky*Math.cos(35.8*Math.PI/180);
   const originalToGeo=([x,y])=>[139.94+x/kantoKx,35.8+y/ky];
   const regional=kantoModel.fault.map(line=>({
     kind:'inferred',offset:0,coords:line.map(originalToGeo)
   }));
-  const traces=[...mtlTraces,...regional];
+  const traces=[...mtlTraces,...regional].map(row=>({...row,line:'mtl'}))
+    .concat(istlTraces.map(row=>({...row,line:'istl'})));
   const wells=kantoModel.wells.map(([name,x,y])=>[name,...originalToGeo([x,y])]);
   const project=(data,[lon,lat])=>[
     (lon-(data.center?.[0]??139.94))*(data.kx??kantoKx),
@@ -18,16 +19,16 @@ const MedianTectonicLine=(()=>{
   function forGrid(data){
     const {sw,ne,w,h}=data,dx=(ne[0]-sw[0])/(w-1),dy=(ne[1]-sw[1])/(h-1);
     const segments=[];
-    for(const {kind,offset,coords} of traces){
+    for(const {line,kind,offset,coords} of traces){
       let along=offset, a=project(data,coords[0]);
       for(let i=1;i<coords.length;i++){
         const b=project(data,coords[i]),vx=b[0]-a[0],vy=b[1]-a[1],length=Math.hypot(vx,vy);
-        if(length)segments.push({kind,x:a[0],y:a[1],vx,vy,length,invLength2:1/(length*length),along});
+        if(length)segments.push({line,kind,x:a[0],y:a[1],vx,vy,length,invLength2:1/(length*length),along});
         along+=length;a=b;
       }
     }
     const cells=new Map();let band=0;
-    return function index(scale){
+    function index(scale){
       // A minimum screen width keeps the line visible at the Japan overview.
       // Reuse the same buckets while panning or zooming within a scale band.
       const margin=2**Math.ceil(Math.log2(2.5/scale));
@@ -45,22 +46,31 @@ const MedianTectonicLine=(()=>{
         }
       }
       return cells;
-    };
+    }
+    return {index,segments};
   }
-  const red=[182,54,44],plum=[127,55,101],halo=[252,230,207];
-  function mark(segments,x,y,scale,hypotheses){
+  const red=[182,54,44],blue=[32,59,178],plum=[127,55,101],halo=[255,245,224];
+  function visible(s,layers){
+    return layers[s.line] && (s.kind!=='hypothesis'||layers.hypotheses);
+  }
+  function inkAt(kind,phase){
+    if(kind==='inferred')return phase%14<8;
+    if(kind==='hypothesis')return phase%8<3;
+    return true;
+  }
+  function color(s){return s.line==='istl'?blue:s.kind==='hypothesis'?plum:red;}
+  function mark(segments,x,y,scale,layers){
     let best=2.35**2/(scale*scale),nearest,along=0;
     for(const s of segments){
-      if(s.kind==='hypothesis'&&!hypotheses)continue;
+      if(!visible(s,layers))continue;
       const t=Math.min(1,Math.max(0,((x-s.x)*s.vx+(y-s.y)*s.vy)*s.invLength2));
       const rx=x-s.x-t*s.vx,ry=y-s.y-t*s.vy,dist=rx*rx+ry*ry;
       if(dist<=best){best=dist;nearest=s;along=s.along+t*s.length;}
     }
     if(!nearest)return null;
     const d=Math.sqrt(best)*scale,phase=along*scale;
-    if(nearest.kind==='inferred'&&phase%14>=8)return null;
-    if(nearest.kind==='hypothesis'&&phase%8>=3)return null;
-    return d>1.55?halo:nearest.kind==='hypothesis'?plum:red;
+    if(!inkAt(nearest.kind,phase))return null;
+    return d>1.55?halo:color(nearest);
   }
   // Each stop is a geographic bounding box; the view fits both desktop and phone.
   const stops=[
@@ -70,7 +80,13 @@ const MedianTectonicLine=(()=>{
     ['mtl:kii','紀の川・吉野・高見峠',[135.12,34.16,136.19,34.58]],
     ['mtl:ise','月出・伊勢・三河湾',[136.13,34.32,137.46,34.95]],
     ['mtl:akaishi','新城・水窪・大鹿・諏訪',[137.36,34.78,138.24,36.18]],
-    ['mtl:kanto','下仁田・比企・岩槻・松伏',[138.70,35.77,140.04,36.37]]
-  ].map(([key,label,box])=>({key,label,box}));
-  return {forGrid,mark,projectWells,stops};
+    ['mtl:kanto','下仁田・比企・岩槻・松伏',[138.70,35.77,140.04,36.37]],
+    ['istl','糸魚川―静岡構造線の全体',[137.67,34.88,138.62,37.13]],
+    ['istl:itoigawa','糸魚川・根知・小谷',[137.75,36.79,138.02,37.09]],
+    ['istl:matsumoto','白馬・大町・安曇野',[137.69,36.13,138.12,36.86]],
+    ['istl:suwa','塩尻・諏訪・白州',[137.88,35.76,138.42,36.25]],
+    ['istl:hayakawa','白州・早川・南部',[138.19,35.23,138.57,35.87]],
+    ['istl:shizuoka','十枚山・竜爪山・静岡',[138.25,34.93,138.53,35.34]]
+  ].map(([key,label,box])=>({key,label,box,line:key.split(':')[0]}));
+  return {forGrid,mark,visible,inkAt,color,projectWells,stops};
 })();
