@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=views21">
-  <script defer src="model.js?v=contours19"></script><script defer src="elevation.js?v=wide"></script>
+  <link rel="stylesheet" href="map.css?v=basin22">
+  <script defer src="model.js?v=brackets22"></script><script defer src="elevation.js?v=wide"></script>
   <script defer src="kanto-land-rings.js"></script><script defer src="kanto-seismic-base.js?v=surface18"></script>
-  <script defer src="japan-cities.js"></script><script defer src="japan.js?v=views21"></script><script defer src="mtl-traces.js?v=lines20"></script><script defer src="istl-traces.js?v=lines20"></script><script defer src="tectonic-lines.js?v=views21"></script><script defer src="trace-curtains.js?v=5"></script><script defer src="coverage.js?v=shore18"></script><script defer src="map.js?v=views21"></script>
+  <script defer src="japan-cities.js"></script><script defer src="japan.js?v=views21"></script><script defer src="mtl-traces.js?v=lines20"></script><script defer src="istl-traces.js?v=lines20"></script><script defer src="tectonic-lines.js?v=views21"></script><script defer src="trace-curtains.js?v=5"></script><script defer src="coverage.js?v=joins22"></script><script defer src="map.js?v=basin22"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -17,7 +17,7 @@
   <a class="about-link" href="#sources">地図の読み方・出典 <span aria-hidden="true">↓</span></a>
 </div></div>
 <main id="kanto-buried-map">
-  <header class="intro"><div><h1>関東平野の堆積層の底</h1><p id="intro-text">東京湾の下に広がる堆積盆地を、房総半島から関東平野の北縁まで見渡せます。</p></div>
+  <header class="intro"><div><h1>関東平野の堆積層の底</h1><p id="intro-text">東京湾の地下に広がる堆積盆地を、岩槻・松伏の坑井から房総の深い部分まで見渡せます。</p></div>
   </header>
   <p id="load-notice" role="status" hidden></p>
   <section class="atlas" id="map" aria-label="立体地図">
@@ -28,9 +28,10 @@
           <button type="button" data-model="kanto" aria-pressed="true">関東の地質図</button>
           <button type="button" data-model="japan" aria-pressed="false">全国の地震基盤図</button>
         </div>
-        <div class="trace-destinations" role="group" aria-label="構造線の全体図を開く">
+        <div class="trace-destinations" role="group" aria-label="地図の初期視点と構造線の全体図">
+          <button type="button" class="kanto-home"><span>関東の<wbr>初期視点</span></button>
           <button type="button" data-follow="mtl"><i class="line-id red-id" aria-hidden="true"></i><span>中央構造線<wbr>の全体</span></button>
-          <button type="button" data-follow="istl"><i class="line-id blue-id" aria-hidden="true"></i><span>糸魚川―静岡構造線<wbr>の全体</span></button>
+          <button type="button" data-follow="istl"><i class="line-id blue-id" aria-hidden="true"></i><span>糸魚川―静岡<wbr>構造線<wbr>の全体</span></button>
         </div>
       </nav>
       <div class="map-head"><h2>地表と堆積層の底</h2><button type="button" class="scope-control">関東広域を見る</button><span class="map-multiplier" aria-label="現在の鉛直倍率">鉛直 10倍</span></div>
@@ -65,6 +66,7 @@
         <span class="surface-label"><i class="swatch-ground"></i>陸の地表</span>
         <span class="contour-key">等深線 500 mごと</span>
         <span class="coverage-key"><i></i>等深線から復元した面の端</span>
+        <span class="join-key" hidden><i></i>灰色の側面はモデルの標高差</span>
       </div>
       <div class="sea-key"><span class="seabed-key">青い格子は海底面</span><span class="coast-curtain-key" hidden><i aria-hidden="true"></i>海岸線から基盤まで</span><span class="seismic-key"><i aria-hidden="true"></i>淡色・斜線は範囲外の地震基盤（J-SHIS）</span></div>
       <span class="guide-key"><i></i>赤い縦の点線は地点直下の基盤まで</span>
@@ -125,7 +127,7 @@
     <summary>地図の読み方・データの出典</summary>
     <div class="notes"><div><h2>どこまで取り除いたか</h2>
 <p>灰色の破線の内側は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
-<p>防災科研『関東平野の地下地質構造』（2002年）の図11から、深さ500～4,000 mの等深線を39本読み取りました。格子点を通る8方向の測線で前後に隣り合う等深線があるとき、その間の深さを補間します。閉じた等深線の内側でさらに深さを絞れない部分には、一番内側の線の値を使います。灰色の破線は値のある3点で作れた三角形の外縁です。面につながらない格子点は点で表示します。この範囲は原図からの復元方法によって変わります。復元範囲の外は、陸域・海域ともに防災科研 J-SHIS V4 の地震基盤標高（E29）で補っています。深さを示す色の順序は共通です。出典が変わる外側の面だけ色を淡くし、細い斜線を重ねています。面は同じ格子の辺まで描き、境目に両モデルの標高差を残しています。「範囲外の基盤面を補う」で表示を切り替えられます。地表には国土地理院の標高を使い、その欠測点と海底にはJ-SHISの地表・海底標高（S0）を使います。関東図の陸と海の色は、基盤の深さと独立に、表示中の海岸線に沿って塗り分けます。海岸線は広域図用の概略線です。岸壁や埋立地付近で陸海の色と標高が食い違っても、標高には格子の値を使います。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。薄い青緑のカーテンは、海岸線（標高0 m）をその直下の基盤まで鉛直に下ろした位置の目印です。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
+<p>防災科研『関東平野の地下地質構造』（2002年）の図11から、深さ500～4,000 mの等深線を39本読み取りました。格子点を通る8方向の測線で前後に隣り合う等深線があるとき、その間の深さを補間します。復元範囲の内側に欠測が残るときは、方向を256通りに細分して、原図の等深線で深さを挟める点を追加します。閉じた等深線の内側でさらに深さを絞れない部分には、一番内側の線の値を使います。灰色の破線は値のある3点で作れた三角形の外縁です。面につながらない格子点は点で表示します。この範囲は原図からの復元方法によって変わります。復元範囲の外は、陸域・海域ともに防災科研 J-SHIS V4 の地震基盤標高（E29）で補っています。深さを示す色の順序は共通です。出典が変わる外側の面だけ色を淡くし、細い斜線を重ねています。境目では、同じ格子辺での両モデルの標高差を灰色の側面で示します。この側面は二つの基盤面を見比べるための表示です。「範囲外の基盤面を補う」で表示を切り替えられます。地表には国土地理院の標高を使い、その欠測点と海底にはJ-SHISの地表・海底標高（S0）を使います。関東図の陸と海の色は、基盤の深さと独立に、表示中の海岸線に沿って塗り分けます。海岸線は広域図用の概略線です。岸壁や埋立地付近で陸海の色と標高が食い違っても、標高には格子の値を使います。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。薄い青緑のカーテンは、海岸線（標高0 m）をその直下の基盤まで鉛直に下ろした位置の目印です。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
 <div><h2>糸魚川―静岡構造線を読む</h2>
 <p>青線はフォッサマグナ西縁の地質境界です。北端では産総研の5万分の1「糸魚川」図7.2と「小滝」図2.2で、横川断層の実線と伏在線を読み分けました。横切る別の断層でずれる場所は途切れたままです。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10014_2018_D.pdf">「糸魚川」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10019_2010_D.pdf">「小滝」</a></p>
 <p>白馬・大町から諏訪・白州方面の青い一点鎖線は、防災科研研究資料245号の図3.2-2（小坂、1984）を広域用に読み取った概略経路です。この区間の位置は数km単位で見てください。安曇野から塩尻にかけての盆地では新しい堆積層が厚く、境界の位置には異なる解釈があります。<a href="https://www.j-map.bosai.go.jp/j-map/result/tn_245/html/html/3-2.html">防災科研の図と解説</a> ／ <a href="https://cdn.gsj.jp/ld/zfk/zfkdoc/1162/1162.html">産総研の5万分の1地質図幅解説</a></p>

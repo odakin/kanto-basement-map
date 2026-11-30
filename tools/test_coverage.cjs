@@ -25,6 +25,25 @@ assert.deepEqual(Array.from(seismicFaces),[1,3,2]);
 assert.equal(edge.partition(2,2,[150,150,150,-1],-1,[-1300,-1310,-1320,-32768]).seismicFaces.length,0);
 assert.equal(edge.partition(2,2,[-1,-1,-1,-1],-1,null).primaryFaces.length,0);
 
+const seam=edge.sharedEdges(edge.segments(primaryFaces,null,[0,1,0,1],[0,0,1,1]),seismicFaces,4);
+assert.equal(seam.length,1);
+assert.deepEqual([seam[0].a,seam[0].b].sort(),[1,2]);
+assert.equal(edge.sharedEdges(seam,[],4).length,0);
+function sideView(primary,seismic,front=-Infinity,visible=null){
+  const width=24,height=32,depth=new Float32Array(width*height).fill(front);
+  const pixels=new Uint8ClampedArray(width*height*4);
+  return edge.drawJoins([{a:0,b:1}],[2,18],[0,0],primary,seismic,
+    (x,y,z)=>[x,6-z*8,z],pixels,depth,width,height,visible);
+}
+const joined=sideView([200,200],[-1000,-1000]);
+assert.equal(joined.size,16*8);
+assert.equal(sideView([100,100],[-1000,-1000]).size,0);
+assert.equal(sideView([200,200],[-1000,-1000],1).size,0);
+assert.equal(sideView([200,200],[-1000,-1000],-Infinity,(_edge,t)=>t<.5).size,8*8);
+const crossing=sideView([100,200],[-2000,-1000]);
+assert.ok(crossing.size>0&&crossing.size<joined.size);
+assert.ok(!crossing.has(14*24+10)); // no false full-height face where the two surfaces cross
+
 // A shoreline through one terrain cell and a small island wholly inside another.
 const mask=edge.shoreline({w:4,h:3,sw:[0,0],ne:[3,2]},[
   [[0,0],[1.25,0],[1.75,2],[0,2]],

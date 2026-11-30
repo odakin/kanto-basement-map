@@ -173,7 +173,7 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 .trace-symbol i,.hypothesis-option i{width:25px;flex:none}.mtl-mapped{border-top:3px solid #b6362c}.mtl-inferred{border-top:3px dashed #b6362c}.mtl-hypothesis{border-top:3px dotted #884668}
 .trace-destinations {display:flex;gap:8px}
 .trace-destinations button span {word-break:keep-all}
-@container (max-width:780px){
+@container (max-width:900px){
  .map-navigation {grid-template-columns:auto 1fr}
  .trace-destinations {grid-column:1/-1}
 }
@@ -186,7 +186,7 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 .mtl-map-key{display:flex;align-items:center;flex-wrap:wrap;gap:3px 14px;padding:5px 18px;color:#4c5852;font-size:12px}.mtl-map-key .trace-symbol{display:inline-flex}
 .structure-tools .curtain-option{border-top:1px solid var(--line);margin-top:7px}
 @media(max-width:540px){
- .trace-destinations {display:grid;grid-template-columns:minmax(0,4fr) minmax(0,5fr);gap:6px}
+ .trace-destinations {display:grid;grid-template-columns:minmax(0,.82fr) minmax(0,1fr) minmax(0,1.27fr);gap:5px}
  .trace-destinations button {gap:5px;padding:5px;font-size:13px}
  .map-head .scope-control {white-space:nowrap}
  .trace-destinations .line-id {width:10px}
@@ -217,3 +217,7 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 .trace-symbol .mtl-inferred {border-top-width:2px}
 .trace-symbol .route-dashdot {height:3px;width:35px;background:repeating-linear-gradient(to right,#41564e 0 10px,transparent 10px 14px,#41564e 14px 16.5px,transparent 16.5px 21px)}
 .structure-tools .mapped-option {border-top:1px solid var(--line);margin-top:5px}
+
+@media (max-width:380px){.trace-destinations button{padding:4px 2px;gap:3px;font-size:12px}.trace-destinations .line-id{width:7px}}
+
+.join-key i{width:14px;height:9px;background:#86999d}

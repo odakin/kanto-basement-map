@@ -41,6 +41,51 @@ const CoverageEdge=(()=>{
     }
     return lines;
   }
+  function sharedEdges(outline,faces,n){
+    const key=(a,b)=>Math.min(a,b)*n+Math.max(a,b);
+    const candidates=new Map(outline.map(e=>[key(e.a,e.b),e])),shared=[];
+    for(let i=0;i<faces.length;i+=3){
+      for(let j=0;j<3;j++){
+        const id=key(faces[i+j],faces[i+(j+1)%3]),edge=candidates.get(id);
+        if(edge){shared.push(edge);candidates.delete(id);}
+      }
+    }
+    return shared;
+  }
+  // A vertical face records the difference between two defined heights at
+  // the same XY edge. It has no geographic area and supplies no new samples.
+  function drawJoins(edges,x,y,primary,seismic,project,pixels,depth,w,h,visible){
+    const hits=new Map();
+    function triangle(a,b,c,edge){
+      const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],den=ux*vy-uy*vx;
+      if(Math.abs(den)<1e-8)return;
+      const left=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),right=Math.min(w-1,Math.ceil(Math.max(a[0],b[0],c[0])));
+      const top=Math.max(0,Math.floor(Math.min(a[1],b[1],c[1]))),bottom=Math.min(h-1,Math.ceil(Math.max(a[1],b[1],c[1])));
+      for(let py=top;py<=bottom;py++)for(let px=left;px<=right;px++){
+        const rx=px+.5-a[0],ry=py+.5-a[1],u=(rx*vy-ry*vx)/den,v=(ux*ry-uy*rx)/den;
+        if(u<-.00001||v<-.00001||u+v>1.00001)continue;
+        const k=py*w+px,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
+        if(z<=depth[k])continue;
+        const t=a[3]+u*(b[3]-a[3])+v*(c[3]-a[3]);
+        if(visible&&!visible(edge,t))continue;
+        depth[k]=z;hits.set(k,edge);
+        const i=k*4;
+        pixels[i]=134;pixels[i+1]=153;pixels[i+2]=157;pixels[i+3]=255;
+      }
+    }
+    for(const edge of edges){
+      const {a,b}=edge,pa=-primary[a]/100,pb=-primary[b]/100,sa=seismic[a]/1000,sb=seismic[b]/1000;
+      const da=pa-sa,db=pb-sb;
+      if(!da&&!db)continue;
+      const ap=project(x[a],y[a],pa),as=project(x[a],y[a],sa),bp=project(x[b],y[b],pb),bs=project(x[b],y[b],sb);
+      ap[3]=as[3]=0;bp[3]=bs[3]=1;
+      if(da*db<0){
+        const t=da/(da-db),cross=project(x[a]+t*(x[b]-x[a]),y[a]+t*(y[b]-y[a]),pa+t*(pb-pa));
+        cross[3]=t;triangle(ap,as,cross,edge);triangle(cross,bp,bs,edge);
+      }else{triangle(ap,as,bp,edge);triangle(as,bp,bs,edge);}
+    }
+    return hits;
+  }
   function render(lines,x,y,z,pixels,depth,w,h,dpr,scale){
     const radius=1.35*dpr;
     for(const {a,b,length,along} of lines){
@@ -92,5 +137,5 @@ const CoverageEdge=(()=>{
     }
     return {cells,isSea};
   }
-  return {partition,segments,render,shoreline};
+  return {partition,segments,sharedEdges,drawJoins,render,shoreline};
 })();

@@ -8,6 +8,7 @@ import json
 from pathlib import Path
 
 import numpy as np
+from scipy.ndimage import binary_fill_holes
 from scipy.spatial import cKDTree
 
 tools = Path(__file__).resolve().parent
@@ -108,6 +109,19 @@ touched = np.unique(touched)
 edge = touched[~np.isfinite(values[touched])]
 _, closest = cKDTree(samples).query(pixels[edge])
 values[edge] = heights[closest]
+# Locate interior omissions, then test the digitized contours themselves at
+# finer angles. Enclosure alone cannot supply an elevation.
+valid = np.isfinite(values).reshape(h, w)
+interior = np.flatnonzero(binary_fill_holes(valid) & ~valid)
+weighted = np.zeros(len(interior))
+weights = np.zeros(len(interior))
+if len(interior):
+    for angle in np.arange(256)*np.pi/256:
+        ids, estimate, weight = transect_estimates(pixels[interior], [np.cos(angle), np.sin(angle)])
+        weighted[ids] += weight*estimate
+        weights[ids] += weight
+    found = weights > 0
+    values[interior[found]] = weighted[found]/weights[found]
 supported = np.isfinite(values)
 output = np.full(len(pixels), -1, dtype=int)
 output[supported] = np.rint(values[supported]/10).astype(int)
