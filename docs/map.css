@@ -27,3 +27,7 @@ input{width:17px;height:17px;accent-color:#3c655b}
 a{color:#24596b;text-underline-offset:.18em}
 footer{padding-top:13px;border-top:1px solid #d4dcd2}
 @media(max-width:660px){main{padding-top:20px}.notes{grid-template-columns:1fr;gap:22px}.map-head h2{flex-basis:100%}canvas{height:clamp(315px,90vw,490px)}.controls{gap:9px 15px}select,fieldset label{min-height:44px}.notes p{font-size:14px}.map-head{gap:4px 9px}.tect-key{gap:4px 12px}}
+
+.controls{column-gap:18px}.surface-label{display:inline-flex;align-items:center;gap:5px}.surface-label i{width:15px;height:12px;background-color:#dfd0ac;background-image:linear-gradient(90deg,transparent 42%,#ae9670 42%,#ae9670 53%,transparent 53%),linear-gradient(0deg,transparent 42%,#ae9670 42%,#ae9670 53%,transparent 53%)}
+
+[hidden]{display:none!important}
