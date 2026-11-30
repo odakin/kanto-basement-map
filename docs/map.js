@@ -57,6 +57,14 @@
  const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
  const mix=(a,b,f)=>a.map((v,i)=>v+(b[i]-v)*f);
  const cssColor=a=>'rgb('+a.map(Math.round).join(',')+')';
+ function colorTable(stops){
+   const result=[stops[0][1]];
+   for(let i=1;i<stops.length;i++){
+     const [lo,a]=stops[i-1],[hi,b]=stops[i];
+     for(let d=lo+1;d<=hi;d++)result.push(mix(a,b,(d-lo)/(hi-lo)));
+   }
+   return result;
+ }
  const probe=document.createElement('i');root.appendChild(probe);
  const testContext=document.createElement('canvas').getContext('2d',{willReadFrequently:true});
  function readColor(token){
@@ -65,14 +73,20 @@
    return Array.from(testContext.getImageData(0,0,1,1).data).slice(0,3);
  }
  const hatchColor=[124,100,147],exteriorTint=[248,249,246],exteriorWash=.80;
+ // Shallow bays need more colour resolution than the open ocean. The
+ // lookup is indexed by S0 depth in metres, independent of exaggeration.
+ const seabedStops=[[0,[213,239,243]],[50,[143,209,227]],[200,[116,189,217]],
+   [1000,[97,163,200]],[3500,[79,140,185]],[6000,[64,121,168]]];
+ const seabedColors=colorTable(seabedStops);
  let colors,fg,bg,muted,coastInk,table;
  let focused=false,plainView=true,bosoView=false;
  function palette(){
    bg=readColor('--background');fg=readColor('--foreground');muted=readColor('--muted-foreground');
    const yellow=readColor('--yellow'),green=readColor('--green'),blue=readColor('--blue');
-   colors=[mix(yellow,[245,235,199],.74),mix(green,[148,196,163],.83),mix(blue,[74,163,166],.90),mix(blue,[46,111,151],.88),mix(blue,[44,62,105],.91)];
+   colors=[mix(yellow,[236,225,188],.74),mix(green,[117,174,142],.83),mix(blue,[45,136,140],.90),mix(blue,[33,91,132],.88),mix(blue,[31,45,82],.91)];
    coastInk=mix(blue,[36,104,148],.65);
-   table=Array.from({length:401},(_,k)=>mix(colors[Math.min(3,Math.floor(k/100))],colors[Math.min(4,Math.floor(k/100)+1)],k===400?1:k%100/100));
+   table=colorTable(colors.map((color,i)=>[100*i,color]));
+   root.style.setProperty('--seabed-ramp','linear-gradient(to right,'+seabedStops.map(([,c])=>cssColor(c)).join(',')+')');
    root.querySelector('.km-ramp').style.background='linear-gradient(to right,'+colors.map(cssColor).join(',')+')';
    const outsideStops=colors.map(c=>cssColor(mix(c,exteriorTint,exteriorWash)));
    root.style.setProperty('--outer-depth-ramp','linear-gradient(to right,'+outsideStops.join(',')+')');
@@ -285,6 +299,7 @@
   const baseZ=new Float32Array(W*H).fill(-Infinity);
   const landZ=new Float32Array(W*H).fill(-Infinity);
   const exteriorPixel=fillExterior?new Uint8Array(W*H):null;
+  const gridKm=[5,10,25,50,100,250,500,1000].find(k=>k*scale*Math.max(.2,Math.abs(st))>=26)??1000;
   function drawMesh(isLand,values,nodes,triangles,zbuffer,output,outer=false){
    const normal=isLand?groundNormal:outer?outerNormal:baseNormal;
    for(const k of nodes){
@@ -322,12 +337,12 @@
     let rgb,opacity=1,hatching=0;
     if(isLand){
      const elev=-dep*10;
-     rgb=offshore?[160,201,220]:elev<100?[218,192,138]:elev<350?[191,179,128]:[157,159,113];
-     const dist=Math.min(Math.abs(mapX-10*Math.round(mapX/10)),Math.abs(mapY-10*Math.round(mapY/10)));
+     rgb=offshore?seabedColors[clamp(Math.round(-elev),0,seabedColors.length-1)]:elev<100?[218,192,138]:elev<350?[191,179,128]:[157,159,113];
+     const dist=Math.min(Math.abs(mapX-gridKm*Math.round(mapX/gridKm)),Math.abs(mapY-gridKm*Math.round(mapY/gridKm)));
      const grid=Math.max(0,1-dist*scale/0.85);
-     lit*=1-.29*grid;
+     lit*=1-(offshore?.26:.20)*grid;
      // Ground opacity is independent of the subsurface survey footprint.
-     opacity=both ? .40+.20*grid : 1;
+     opacity=both?(offshore?.38+.12*grid:.27+.13*grid):1;
     }else{
      if(dep>4&&gradient>.045)lit*=1-.26*clamp(1-rem/(gradient*.68+.01),0,1);
      rgb=table[clamp(Math.round(dep),0,400)];
