@@ -6,9 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=atlas4">
+  <link rel="stylesheet" href="map.css?v=nav5">
   <script defer src="model.js?v=wide"></script><script defer src="elevation.js?v=wide"></script>
-  <script defer src="japan.js?v=1"></script><script defer src="map.js?v=atlas4"></script>
+  <script defer src="kanto-sea.js"></script>
+  <script defer src="japan.js?v=coast5"></script><script defer src="map.js?v=nav5"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -17,26 +18,39 @@
 </div></div>
 <main id="kanto-buried-map">
   <header class="intro"><div><h1>関東平野の堆積層の底</h1><p id="intro-text">北関東の山地、富士山、伊豆・房総の両半島を見渡し、東京湾の下に広がるくぼみをたどる。</p></div>
-    <nav class="datasets" aria-label="データセット">
-      <button type="button" data-model="kanto" aria-pressed="true">関東平野</button>
-      <button type="button" data-model="japan" aria-pressed="false">全国</button>
-    </nav>
   </header>
   <p id="load-notice" role="status" hidden></p>
   <section class="atlas" id="map" aria-label="立体地図">
     <section class="map-panel" aria-label="地図と凡例">
+      <nav class="map-navigation" aria-label="地図間の移動">
+        <button class="back-map" type="button" disabled><span aria-hidden="true">←</span> 戻る</button>
+        <div class="datasets" role="group" aria-label="地下モデル">
+          <button type="button" data-model="kanto" aria-pressed="true">関東の地質図</button>
+          <button type="button" data-model="japan" aria-pressed="false">全国の地震基盤図</button>
+        </div>
+      </nav>
       <div class="map-head"><h2>地表と堆積層の底</h2><button type="button" class="scope-control">平野を拡大</button><span class="map-multiplier" aria-label="現在の鉛直倍率">鉛直 12倍</span></div>
       <div class="sheet">
-        <canvas role="img" aria-label="ドラッグで回転できる3D地図。方位と傾きはボタンでも操作できます。"></canvas>
+        <canvas role="img" aria-label="全国をドラッグで移動し、ホイール、ピンチ、またはプラス・マイナスのボタンで拡大縮小できる立体地図。回転は視点ボタンでも操作できます。"></canvas>
+        <div class="map-zoom" role="group" aria-label="地図の拡大縮小">
+          <button type="button" data-zoom="in" aria-label="地図を拡大">＋</button>
+          <button type="button" data-zoom="out" aria-label="地図を縮小">−</button>
+        </div>
+        <button type="button" class="locator" aria-label="日本全図から場所を選ぶ">
+          <span class="locator-image"><img src="locator.png" width="116" height="82" alt=""><i aria-hidden="true"></i></span>
+          <span>日本全図 <span aria-hidden="true">↗</span></span>
+        </button>
         <noscript>この立体地図を表示するにはJavaScriptを有効にしてください。</noscript>
       </div>
       <div class="map-key">
         <span class="depth-legend"><span>海面下</span><b>0</b><i class="km-ramp"></i><b>4 km以上</b></span>
-        <span class="surface-label"><i class="swatch-ground"></i>現在の地表</span>
+        <span class="surface-label"><i class="swatch-ground"></i>陸の地表</span>
         <span class="contour-key">等深線 500 mごと</span>
       </div>
+      <div class="sea-key"><span class="seabed-key">青い格子は海底面</span><span class="seismic-key">紫は海域の地震基盤（J-SHIS）</span></div>
       <span class="guide-key"><i></i>赤い縦の点線は地点直下の基盤まで</span>
-      <p class="map-tip">ドラッグで回転</p>
+      <p class="inspect-info" role="status" hidden></p>
+      <div class="map-commands"><p class="map-tip">ドラッグで回転</p><button type="button" class="compare-here" hidden>この地点を全国モデルで比較</button></div>
     </section>
     <form class="tools" onsubmit="return false" aria-label="地図の操作">
       <section class="place-tools" hidden><label class="group-title" for="region-choice">表示地域</label><select id="region-choice"></select>
@@ -46,7 +60,7 @@
         <div class="seg">
           <label><input type="radio" name="plane" value="both" checked><span>重ねる</span></label>
           <label><input type="radio" name="plane" value="bottom"><span>底だけ</span></label>
-          <label><input type="radio" name="plane" value="land"><span>地表だけ</span></label>
+          <label><input type="radio" name="plane" value="land"><span>地表・海底</span></label>
         </div>
       </fieldset>
       <section class="scale-tools">
@@ -63,6 +77,7 @@
       </section>
       <fieldset class="overlays"><legend>地図に重ねる</legend>
         <label><span><i class="coast-mark"></i>海岸線</span><input type="checkbox" class="km-coast" checked></label>
+        <label><span><i class="sea-mark"></i>海域の地形・基盤</span><input type="checkbox" class="km-sea" checked></label>
         <label class="kanto-only"><span><i class="fault-mark"></i>中央構造線・坑井</span><input type="checkbox" class="km-mtl" checked></label>
         <p class="tect-key hint"><span class="fault-legend"></span>。丸印は<span class="well-legend"></span>。</p>
       </fieldset>
@@ -72,12 +87,13 @@
     <summary>地図の読み方・データの出典</summary>
     <div class="notes"><div><h2>どこまで取り除いたか</h2>
 <p>青緑の面は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
-<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。富士山、伊豆半島、房総半島南端、北関東の山地など、原図の外側には現在の地表だけを表示します。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。初期表示では高さを12倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
+<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。富士山、伊豆半島、房総半島南端、北関東の山地など、原図の外側の陸域では現在の地表を表示します。東京湾などで原図が基盤を示す海域にはその面を使い、図の外の海域には全国モデルの地震基盤を紫色で併記します。海底面の高さは全国モデルのS0です。種類の異なる基盤面の間に隙間を残しています。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。初期表示では高さを12倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
 <div><h2>中央構造線はどこを通る？</h2>
 <p>赤い破線は、松伏の坑井試料を調べた地質学雑誌の論文（2006年）の図1から読み取った<strong>断層面を地表まで延ばしたときの推定位置</strong>です。地表を表示すると破線は地表の起伏に沿います。関東図で「底だけ」を選ぶと、同じ線を真下の基盤面に投影します。断層面には傾斜があるため、地下で実際に基盤面を横切る位置にはずれがあり得ます。比企丘陵付近で原図が疑問符を付けた箇所には間を空け、原図に描かれた範囲までを表示します。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">地質学雑誌「松伏SK-1坑井基盤岩試料からみた関東平野の中央構造線」図1</a></p>
 <p><strong>岩槻</strong>では地下約3.5 kmの岩石から、その深さで中央構造線が坑井の南側500 m以内を通ると推定されています。<strong>松伏</strong>では地下約2 kmで、坑井の南側0.5〜1.5 kmと推定されています。丸印は選んだ面の坑井位置です。地表と底を重ねると、点線が坑井から直下の基盤面までを結びます。<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_53/_article/-char/ja">岩槻の論文</a>・<a href="https://www.jstage.jst.go.jp/article/geosoc/112/1/112_1_65/_article/-char/ja/">松伏の論文</a></p></div><div><h2>全国図が示す基盤</h2>
+    <p>海底とその下の地震基盤は別の面です。東京湾中央付近の1 kmメッシュ（北緯35.45度、東経139.85度を含む区画）では、原データの海底は海面下26 m、地震基盤は海面下3,175.4 mです。地点をタップすると深さを確認できます。地震基盤は該当する約1 kmメッシュの値を1 m単位で表示し、地質基盤は等深線を補間した面の概算を表示します。</p>
     <p>全国図では防災科研の J-SHIS 深部地盤構造モデル V4 を使っています。地盤を伝わる地震波の速度で区分した地震基盤面（第29層下面、E29）と、同じモデルの地表標高（S0）を表示します。関東平野の先新第三系の上面とは定義が異なります。</p>
-    <p>全国俯瞰では間引いて表示し、地点を選ぶと約1 kmの元メッシュから関東図と同じ横縮尺で描画します。「房総半島周辺」では南端までの地震基盤を確認できます。海岸線で陸域を切り出し、モデルの収録外は空白にしています。<a href="https://www.j-shis.bosai.go.jp/map/dstrctmap-v4/">防災科研 J-SHIS V4</a> ・ <a href="https://doi.org/10.24732/NIED.00006477">防災科研研究資料</a></p></div></div>
+    <p>全国図はどの地点でも連続して拡大・縮小できます。広域では間引き、近づくと約1 kmの元メッシュを描画します。「房総半島周辺」では南端までの地震基盤を確認できます。海域も収録し、海底面とその下の地震基盤を表示します。モデルの収録外は空白です。<a href="https://www.j-shis.bosai.go.jp/map/dstrctmap-v4/">防災科研 J-SHIS V4</a> ・ <a href="https://doi.org/10.24732/NIED.00006477">防災科研研究資料</a></p></div></div>
     <footer>地表の標高　<a href="https://maps.gsi.go.jp/development/ichiran.html#dem">国土地理院・地理院タイル</a>（DEM10Bの標高を約1.3 km間隔で再標本化）　／　岬の位置　<a href="https://www.kaiho.mlit.go.jp/03kanku/chiba/gyoumu/gyoumugaiyo/syokan/07nojimasuno/01nojima/01nojima.htm">野島埼</a>・<a href="https://www.kaiho.mlit.go.jp/03kanku/choshi/page_aton/aton_inubosaki.html">犬吠埼</a>（海上保安庁）　／　山頂の位置　<a href="https://www.gsi.go.jp/kihonjohochousa/kihonjohochousa41139.html">国土地理院・日本の主な山岳標高</a>　／　海岸線・主要都市　<a href="https://www.naturalearthdata.com/downloads/10m-physical-vectors/10m-coastline/">Natural Earth</a>　／　坑井位置　<a href="https://www.eri.u-tokyo.ac.jp/shuto/report/H23/3.2.1zu.pdf">首都直下地震防災・減災特別プロジェクトの坑井資料</a></footer>
   </details>
 </main>

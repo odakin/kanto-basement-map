@@ -1,14 +1,20 @@
 
 (()=>{
  const root=document.getElementById('kanto-buried-map');
- let activeData=kantoModel, pickPoint=null, requestSequence=0;
+ let activeData=kantoModel, requestSequence=0;
+ let camera=null, lastCamera=null, pickPoint=null;
+ let inspectSequence=0,movingUntil=0,settleTimer,activeKey='kanto';
+ const kmDegree=Math.PI*6371.0088/180;
+ const kantoOrigin=[139.94,35.8];
+ const kantoKx=kmDegree*Math.cos(kantoOrigin[1]*Math.PI/180);
  const canvas=root.querySelector('canvas'),ctx=canvas.getContext('2d');
  const view=root.querySelector('.km-view'), vertical=root.querySelector('.km-vertical'), coast=root.querySelector('.km-coast');
+ const sea=root.querySelector('.km-sea'),inspect=root.querySelector('.inspect-info');
  const fault=root.querySelector('.km-mtl'), faultKey=root.querySelector('.tect-key');
  const mode=root.querySelector('form').elements.namedItem('plane'), faultLegend=root.querySelector('.fault-legend'), wellLegend=root.querySelector('.well-legend');
  const deg=Math.PI/180;
  const presets={south:[24,52],east:[78,38],west:[-96,40],north:[168,40],top:[0,90],plain:[24,52],boso:[0,72],wells:[4,78]};
- let yaw=24,pitch=52,scheduled=false,drag=null;
+ let yaw=24,pitch=52,scheduled=false;
  const clamp=(a,b,c)=>Math.min(c,Math.max(b,a));
  const mix=(a,b,f)=>a.map((v,i)=>v+(b[i]-v)*f);
  const cssColor=a=>'rgb('+a.map(Math.round).join(',')+')';
@@ -19,7 +25,7 @@
    testContext.fillRect(0,0,1,1);
    return Array.from(testContext.getImageData(0,0,1,1).data).slice(0,3);
  }
- let colors,fg,bg,muted,coastInk,table;
+ let colors,fg,bg,muted,coastInk,table,offshoreColors;
  let focused=false,plainView=false,bosoView=false;
  function palette(){
    bg=readColor('--background');fg=readColor('--foreground');muted=readColor('--muted-foreground');
@@ -27,6 +33,7 @@
    colors=[mix(yellow,[245,235,199],.74),mix(green,[148,196,163],.83),mix(blue,[74,163,166],.90),mix(blue,[46,111,151],.88),mix(blue,[44,62,105],.91)];
    coastInk=mix(blue,[36,104,148],.65);
    table=Array.from({length:401},(_,k)=>mix(colors[Math.min(3,Math.floor(k/100))],colors[Math.min(4,Math.floor(k/100)+1)],k===400?1:k%100/100));
+   offshoreColors=Array.from({length:401},(_,i)=>mix([222,211,235],[82,61,123],i/400));
    root.querySelector('.km-ramp').style.background='linear-gradient(to right,'+colors.map(cssColor).join(',')+')';
  }
  // Fit all local views to the same reference geometry. Using the actual
@@ -51,14 +58,23 @@
  const dx=(ne[0]-sw[0])/(w-1),dy=(ne[1]-sw[1])/(h-1);
  const zone=new Int16Array(depth),xpos=new Float32Array(w*h),ypos=new Float32Array(w*h);
  const missing=data.missing??-1;
+ const elevation=Int16Array.from(heights),marine=data.marine??new Uint8Array(w*h),extra=new Uint8Array(w*h);
+ if(!data.national){
+   for(let i=0;i<kantoOffshore.length;i+=3){
+     const k=kantoOffshore[i];
+     if(elevation[k]!==-32768 && elevation[k]>1)continue;
+     marine[k]=1;elevation[k]=kantoOffshore[i+1];
+     if(zone[k]===missing){extra[k]=1;zone[k]=Math.round(-kantoOffshore[i+2]/10);}
+   }
+ }
  const valid=[],faces=[];
  for(let j=0;j<h;j++)for(let i=0;i<w;i++){
   const k=j*w+i;xpos[k]=sw[0]+i*dx;ypos[k]=sw[1]+j*dy;
   if(zone[k]!==missing)valid.push(k);
   if(i+1<w&&j+1<h){
    const a=k,b=k+1,c=k+w,d=c+1;
-   if(zone[a]!==missing&&zone[b]!==missing&&zone[c]!==missing)faces.push(a,b,c);
-   if(zone[b]!==missing&&zone[d]!==missing&&zone[c]!==missing)faces.push(b,d,c);
+   if(zone[a]!==missing&&zone[b]!==missing&&zone[c]!==missing&&extra[a]===extra[b]&&extra[a]===extra[c])faces.push(a,b,c);
+   if(zone[b]!==missing&&zone[d]!==missing&&zone[c]!==missing&&extra[b]===extra[d]&&extra[b]===extra[c])faces.push(b,d,c);
   }
  }
  // Map samples and well symbols share the same two triangles as the terrain.
@@ -70,9 +86,9 @@
    const corners=tx+ty<=1 ? [a,a+1,a+w] : [a+w+1,a+w,a+1];
    const weights=tx+ty<=1 ? [1-tx-ty,tx,ty] : [tx+ty-1,1-tx,1-ty];
    if(corners.some(k=>grid[k]===missing))return null;
+   if(grid===zone&&corners.some(k=>extra[k]!==extra[corners[0]]))return null;
    return corners.reduce((sum,k,n)=>sum+grid[k]*weights[n],0);
  }
- const elevation=Int16Array.from(heights);
  const groundZ=(x,y)=>(sampleGrid(x,y,elevation,-32768)??0)/1000;
  const wells=data.wells.map(([name,x,y])=>({name,x,y,km:sampleGrid(x,y,zone,missing)*.01,ground:groundZ(x,y)}));
  const groundFaces=[],landVertices=[];
@@ -84,6 +100,21 @@
    if([b,d,c].every(k=>elevation[k]!==-32768))groundFaces.push(b,d,c);
  }
  const earth=Float32Array.from(elevation,v=>v===-32768?NaN:-v/10);
+ function gradients(values,nodes,isGround){
+   const direction=new Float32Array(w*h),squared=new Float32Array(w*h);
+   for(const k of nodes){
+     const x=k%w,y=Math.floor(k/w),center=values[k];
+     const neighbor=(i,j)=>{
+       const v=values[clamp(j,0,h-1)*w+clamp(i,0,w-1)];
+       return !Number.isFinite(v)||(!isGround&&v===missing)?center:v;
+     };
+     const gx=(neighbor(x+1,y)-neighbor(x-1,y))*.01/(2*dx);
+     const gy=(neighbor(x,y+1)-neighbor(x,y-1))*.01/(2*dy);
+     direction[k]=-.45*gx+.4*gy;squared[k]=gx*gx+gy*gy;
+   }
+   return {direction,squared};
+ }
+ const groundNormal=gradients(earth,landVertices,true),baseNormal=gradients(zone,valid,false);
  // Bin the trace by grid cell. The terrain shader samples it in map kilometres
  // before depth testing, so even at a shallow view the trace stays on the rock.
  const faultCells=new Map();
@@ -124,7 +155,7 @@
   scheduled=false;
   const width=canvas.clientWidth,height=canvas.clientHeight;
   if(!width||!height)return;
-  const dpr=Math.min(window.devicePixelRatio||1,1.65);
+  const dpr=performance.now()<movingUntil?Math.min(1,window.devicePixelRatio||1)*.72:Math.min(window.devicePixelRatio||1,1.65);
   const W=Math.round(width*dpr),H=Math.round(height*dpr);
   if(canvas.width!==W||canvas.height!==H){canvas.width=W;canvas.height=H}
   ctx.setTransform(1,0,0,1,0,0);
@@ -134,39 +165,49 @@
   root.querySelector('.surface-label').hidden=!groundVisible;
   root.querySelector('.guide-key').hidden=!both;
   const bottomName=data.national?'地震基盤':'堆積層の底';
-  root.querySelector('.map-head h2').textContent=both?'地表と'+bottomName:groundVisible?'現在の地表':bottomName;
+  const topName=sea.checked?'地表・海底':'地表';
+  root.querySelector('.sea-key').hidden=!sea.checked;root.querySelector('.seabed-key').hidden=!groundVisible;root.querySelector('.seismic-key').hidden=data.national||!basementVisible;
+  root.querySelector('.map-head h2').textContent=both?topName+'と'+bottomName:groundVisible?topName:bottomName;
   root.querySelector('.contour-key').hidden=!basementVisible;
   root.querySelector('.depth-legend').hidden=!basementVisible;
   faultLegend.textContent=groundVisible?'中央構造線の推定地表位置':'中央構造線（地表推定線を底面に投影）';
   wellLegend.textContent=groundVisible?'坑井の地表位置':'坑井直下の基盤面';
+  const origin=data.center??kantoOrigin,gridKx=data.kx??kantoKx;
+  const cameraKx=data.national?kmDegree*Math.cos(camera.lat*deg):kantoKx;
+  const stretch=cameraKx/gridKx;
   function project(x,y,alt){
+   x*=stretch;
    const far=-x*sa+y*ca;
    return [x*ca+y*sa,-far*st-alt*ct,-far*ct+alt*st];
   }
   let xmin=Infinity,xmax=-Infinity,ymin=Infinity,ymax=-Infinity;
   function extent(x,y){xmin=Math.min(xmin,x);xmax=Math.max(xmax,x);ymin=Math.min(ymin,y);ymax=Math.max(ymax,y);}
-  const [frameSW,frameNE]=bosoView?data.bosoBounds:plainView?data.plainBounds:[sw,ne];
-  if(data.overview){
-   for(const x of [sw[0],ne[0]])for(const y of [sw[1],ne[1]]){
-    const pt=project(x,y,0);extent(pt[0],pt[1]);
-   }
+  let scale,ox,oy;
+  if(camera){
+   scale=Math.min(width,height)/camera.span;
+   const center=project((camera.lon-origin[0])*gridKx,(camera.lat-origin[1])*kmDegree,0);
+   ox=width/2-center[0]*scale;oy=height/2-center[1]*scale;
   }else{
+   const [frameSW,frameNE]=bosoView?kantoModel.bosoBounds:plainView?kantoModel.plainBounds:[sw,ne];
    const cx=(frameSW[0]+frameNE[0])/2,cy=(frameSW[1]+frameNE[1])/2;
    for(const [x,y,z] of (bosoView?bosoReference:plainView?plainReference:wideReference)){
     const pt=project(cx+x,cy+y,z*ex);extent(pt[0],pt[1]);
    }
+   const pad=width<450?18:30,topPad=29,bottomPad=31;
+   scale=Math.min((width-2*pad)/(xmax-xmin),(height-topPad-bottomPad)/(ymax-ymin));
+   ox=(width-scale*(xmax+xmin))/2;oy=(height+topPad-bottomPad-scale*(ymin+ymax))/2;
+   if(focused){
+    const center=project((data.wells[0][1]+data.wells[1][1])/2,(data.wells[0][2]+data.wells[1][2])/2,(basementVisible?-ex*(wells[0].km+wells[1].km)/2:0)*(both?.5:1));
+    scale=Math.min(width/74,height/(45+ex*1.7));ox=width/2-scale*center[0];oy=height/2-scale*center[1];
+   }
   }
+  const centerU=(width/2-ox)/scale,centerFar=-(height/2-oy)/scale/st;
+  lastCamera={lon:origin[0]+(centerU*ca-centerFar*sa)/cameraKx,
+              lat:origin[1]+(centerU*sa+centerFar*ca)/kmDegree,span:Math.min(width,height)/scale};
   const scopeControl=root.querySelector('.scope-control');
-  scopeControl.hidden=data.overview===true;
-  scopeControl.textContent=data.national?'全国に戻る':(plainView||bosoView||focused?'広域に戻る':'平野を拡大');
-  const pad=width<450?18:30,topPad=29,bottomPad=31;
-  let scale=Math.min((width-2*pad)/(xmax-xmin),(height-topPad-bottomPad)/(ymax-ymin));
-  let ox=(width-scale*(xmax+xmin))/2,oy=(height+topPad-bottomPad-scale*(ymin+ymax))/2;
-  if(focused && !data.national){
-   const center=project((data.wells[0][1]+data.wells[1][1])/2,(data.wells[0][2]+data.wells[1][2])/2,(basementVisible?-ex*(wells[0].km+wells[1].km)/2:0)*(both ? .5 : 1));
-   scale=Math.min(width/74,height/(45+ex*1.7));
-   ox=width/2-scale*center[0];oy=height/2-scale*center[1];
-  }
+  scopeControl.hidden=data.national&&!(activeKey==='all'&&returnPoint);
+  scopeControl.textContent=data.national?'← '+locationName(returnPoint)+'に戻る':(plainView||bosoView||focused||camera?'広域に戻る':'平野を拡大');
+  updateLocator(lastCamera, width/scale,height/scale/st);
   const img=ctx.createImageData(W,H),pixels=img.data;
   const baseZ=new Float32Array(W*H).fill(-Infinity);
   const landZ=new Float32Array(W*H).fill(-Infinity);
@@ -174,18 +215,16 @@
    for(const k of nodes){
     const pt=project(xpos[k],ypos[k],-values[k]*.01*ex);
     screenX[k]=(ox+pt[0]*scale)*dpr;screenY[k]=(oy+pt[1]*scale)*dpr;screenZ[k]=pt[2];
-    const i=k%w,j=Math.floor(k/w),c=values[k];
-    const neighbor=(di,dj)=>{
-      const val=values[clamp(j+dj,0,h-1)*w+clamp(i+di,0,w-1)];
-      return (!Number.isFinite(val)||(!isLand&&val===missing))?c:val;
-    };
-    const gx=(neighbor(1,0)-neighbor(-1,0))*.01*ex/(2*dx);
-    const gy=(neighbor(0,1)-neighbor(0,-1))*.01*ex/(2*dy);
-    light[k]=(isLand?.68:.82)+(isLand?.44:.24)*(-gx*.45+gy*.4+.80)/Math.hypot(gx,gy,1);
+    const normal=isLand?groundNormal:baseNormal;
+    light[k]=(isLand?.68:.82)+(isLand?.44:.24)*(normal.direction[k]*ex+.80)/Math.sqrt(1+normal.squared[k]*ex*ex);
    }
    for(let f=0;f<triangles.length;f+=3){
    const a=triangles[f],b=triangles[f+1],c=triangles[f+2];
+   const offshore=marine[a]+marine[b]+marine[c]>=2;
+   if(offshore&&!sea.checked)continue;
    const ax=screenX[a],ay=screenY[a],ux=screenX[b]-ax,uy=screenY[b]-ay,vx=screenX[c]-ax,vy=screenY[c]-ay;
+   if((ax<0&&screenX[b]<0&&screenX[c]<0)||(ax>W&&screenX[b]>W&&screenX[c]>W)||
+      (ay<0&&screenY[b]<0&&screenY[c]<0)||(ay>H&&screenY[b]>H&&screenY[c]>H))continue;
    const den=ux*vy-uy*vx;if(Math.abs(den)<.01)continue;
    const x0=clamp(Math.floor(Math.min(ax,ax+ux,ax+vx)),0,W-1),x1=clamp(Math.ceil(Math.max(ax,ax+ux,ax+vx)),0,W-1);
    const y0=clamp(Math.floor(Math.min(ay,ay+uy,ay+vy)),0,H-1),y1=clamp(Math.ceil(Math.max(ay,ay+uy,ay+vy)),0,H-1);
@@ -206,14 +245,14 @@
     let rgb,opacity=1;
     if(isLand){
      const elev=-dep*10;
-     rgb=elev<100?[218,192,138]:elev<350?[191,179,128]:[157,159,113];
+     rgb=offshore?[160,201,220]:elev<100?[218,192,138]:elev<350?[191,179,128]:[157,159,113];
      const dist=Math.min(Math.abs(mapX-10*Math.round(mapX/10)),Math.abs(mapY-10*Math.round(mapY/10)));
      const grid=Math.max(0,1-dist*scale/0.85);
      lit*=1-.29*grid;
      opacity=both ? (zone[a]===missing?.77:.34)+.20*grid : 1;
     }else{
      if(dep>4&&gradient>.045)lit*=1-.26*clamp(1-rem/(gradient*.68+.01),0,1);
-     rgb=table[clamp(Math.round(dep),0,400)];
+     rgb=(extra[a]?offshoreColors:table)[clamp(Math.round(dep),0,400)];
     }
     const ink=nearby?faultMark(nearby,mapX,mapY,scale):null;
     for(let i=0;i<3;i++)output[idx+i]=ink?ink[i]:rgb[i]*lit;
@@ -235,12 +274,15 @@
   ctx.putImageData(img,0,0);ctx.setTransform(dpr,0,0,dpr,0,0);
   const P=(x,y,z)=>{const a=project(x,y,z);return [ox+a[0]*scale,oy+a[1]*scale];};
   pickPoint=(screenX,screenY)=>{
-   if(!data.national)return null;
    const ix=clamp(Math.floor(screenX*dpr),0,W-1),iy=clamp(Math.floor(screenY*dpr),0,H-1);
    const z=Math.max(landZ[iy*W+ix],baseZ[iy*W+ix]);
    const u=(screenX-ox)/scale,v=(screenY-oy)/scale;
    const far=Number.isFinite(z)?-v*st-z*ct:-v/st;
-   return JapanAtlas.clampCenter(data.center[0]+(u*ca-far*sa)/data.kx,data.center[1]+(u*sa+far*ca)/data.ky);
+   const x=(u*ca-far*sa)/stretch,y=u*sa+far*ca;
+   const nearest=clamp(Math.round((y-sw[1])/dy),0,h-1)*w+clamp(Math.round((x-sw[0])/dx),0,w-1);
+   return {lon:origin[0]+x/gridKx,lat:origin[1]+y/kmDegree,altitude:Number.isFinite(z)?(-v*ct+z*st):0,
+     hit:Number.isFinite(z),marine:!!marine[nearest],seismic:data.national||!!extra[nearest],
+     surface:sampleGrid(x,y,elevation,-32768),base:sampleGrid(x,y,zone,missing)};
   };
   function path(points){ctx.beginPath();points.forEach((p,i)=>i?ctx.lineTo(...p):ctx.moveTo(...p));ctx.stroke();}
   function depthGuide(top,bottom){
@@ -322,131 +364,387 @@
   const tip=[cx+12*nx/mag,cy+12*ny/mag];
   path([[cx-5*nx/mag,cy-5*ny/mag],tip]);
   ctx.beginPath();ctx.moveTo(...tip);ctx.lineTo(tip[0]-6*nx/mag-2.7*ny/mag,tip[1]-6*ny/mag+2.7*nx/mag);ctx.lineTo(tip[0]-6*nx/mag+2.7*ny/mag,tip[1]-6*ny/mag-2.7*nx/mag);ctx.closePath();ctx.fill();ctx.fillText('北',cx+14,cy+3);
-  const rulerKm=data.overview?250:25,bar=rulerKm*scale,bx=12,by=height-8;path([[bx,by-4],[bx,by],[bx+bar,by],[bx+bar,by-4]]);ctx.fillText(rulerKm+' km',bx,by-7);
+  const rulerKm=[.5,1,2,5,10,25,50,100,250,500,1000].filter(v=>v*scale<=Math.min(92,width*.22)).pop()??.5,bar=rulerKm*scale,bx=12,by=height-8;path([[bx,by-4],[bx,by],[bx+bar,by],[bx+bar,by-4]]);ctx.fillText(rulerKm+' km',bx,by-7);
  }
  } // createRenderer
- let draw=createRenderer(kantoModel,kantoElevation);
- function redraw(){
-   if(!scheduled){scheduled=true;requestAnimationFrame(()=>draw());}
- }
- const regionChoice=root.querySelector('#region-choice');
- const notice=root.querySelector('#load-notice');
- const regionTitle=root.querySelector('h1');
- const regionText=root.querySelector('#intro-text');
- const kantoIntro=regionText.textContent;
- const mapTip=root.querySelector('.map-tip');
+ const kantoDraw=createRenderer(kantoModel,kantoElevation);
+ let regionDraw=kantoDraw,renderedGrid=null,national=false,navIndex=0,returnPoint=null;
+ const memo={kanto:null,japan:null};
+ const regionChoice=root.querySelector('#region-choice'),notice=root.querySelector('#load-notice');
+ const backButton=root.querySelector('.back-map'),compareButton=root.querySelector('.compare-here');
+ const locator=root.querySelector('.locator'),locatorBox=locator.querySelector('i');
+ const placeName=root.querySelector('h1'),intro=root.querySelector('#intro-text'),kantoIntro=intro.textContent;
  const cityByName=new Map(JapanAtlas.cities.map(([name,lon,lat])=>[name,[lon,lat]]));
  cityByName.set('房総半島',[140.27,35.45]);
- regionChoice.add(new Option('日本全体を俯瞰','all'));
- for(const [name] of cityByName)regionChoice.add(new Option(name+'周辺','city:'+name));
- const customLocation=new Option('選択地点','custom');customLocation.disabled=true;regionChoice.add(customLocation);
- function updateRegion(data,selection){
-   const wasOverview=!!activeData.overview;
-   activeData=data;pickPoint=null;
-   draw=createRenderer(data,data.elevation??kantoElevation);
-   const national=!!data.national;
-   root.querySelector('.place-tools').hidden=!national;
-   root.querySelector('.move-tools').hidden=!national||data.overview;
-   root.querySelector('.kanto-only').hidden=national;
-   for(const option of view.querySelectorAll('[value="wells"],[value="plain"],[value="boso"]'))option.disabled=national;
-   root.querySelectorAll('[data-model]').forEach(button=>button.setAttribute('aria-pressed',String(button.dataset.model===(national?'japan':'kanto'))));
-   if(!national && wasOverview)restoreRegionalView();
+ cityByName.set('東京湾中央',[139.85,35.45]);cityByName.set('九十九里浜沖',[140.6,35.45]);
+ regionChoice.add(new Option('日本全図','all'));
+ for(const name of cityByName.keys())regionChoice.add(new Option(name+'周辺','city:'+name));
+ const customOption=new Option('現在の表示地点','custom');customOption.disabled=true;regionChoice.add(customOption);
+ const scaleButtons=[...root.querySelectorAll('[data-scale]')];
+ const minSpan=12,maxSpan=6500;
+ const kantoNames={boso:'房総半島',plain:'関東平野',wells:'岩槻・松伏',wide:'関東広域'};
+
+ function dimensions(){return [Math.max(1,canvas.clientWidth),Math.max(1,canvas.clientHeight)];}
+ function gridProjection(lat){return kmDegree*Math.cos(lat*deg);}
+ function frameName(){return focused?'wells':bosoView?'boso':plainView?'plain':'wide';}
+ function locationName(state){
+   if(!state)return '前の地点';
+   if(!state.national)return kantoNames[state.frame]??'関東';
+   if(state.key==='all')return '日本全図';
+   if(state.key.startsWith('city:'))return state.key.slice(5);
+   if(state.key.startsWith('match:'))return kantoNames[state.key.slice(6)]??'関東';
+   return '選択地点';
+ }
+ function updateLocator(cam,visibleWidth,visibleHeight){
+   locator.hidden=national&&activeKey==='all';
+   locatorBox.style.left=clamp((cam.lon-120)/30*100,0,100)+'%';
+   locatorBox.style.top=clamp((47-cam.lat)/24*100,0,100)+'%';
+   locatorBox.style.width=Math.min(100,visibleWidth/gridProjection(cam.lat)/30*100)+'%';
+   locatorBox.style.height=Math.min(100,visibleHeight/kmDegree/24*100)+'%';
+ }
+ function neededWindow(){
+   const [w,h]=dimensions(),sc=Math.min(w,h)/camera.span;
+   const sin=Math.sin(pitch*deg),cos=Math.cos(pitch*deg),ac=Math.abs(Math.cos(yaw*deg)),as=Math.abs(Math.sin(yaw*deg));
+   const halfX=w/(2*sc),halfY=(h/(2*sc)+cos*Number(vertical.value)*14)/sin;
+   const lonRadius=(ac*halfX+as*halfY)/gridProjection(camera.lat),latRadius=(as*halfX+ac*halfY)/kmDegree;
+   return JapanAtlas.windowFor([camera.lon-lonRadius,camera.lat-latRadius,camera.lon+lonRadius,camera.lat+latRadius],
+     Math.max(1,1.9/sc),renderedGrid);
+ }
+ window.addEventListener('atlas-detail',()=>{if(national)redraw();});
+ function paint(){
+   scheduled=false;
    if(national){
-     if(data.overview){if(!wasOverview)saveRegionalView();applyView('top');}
-     else if(wasOverview)restoreRegionalView();
-     else if(focused)applyView('south');
-     regionChoice.value=selection;
-     const place=selection.startsWith('city:')?selection.slice(5)+'周辺':data.center.map((v,i)=>v.toFixed(2)+(i?'°N':'°E')).join(' / ');
-     customLocation.textContent=selection==='custom'?place:'選択地点';
-     regionTitle.textContent=data.overview?'日本列島の地震基盤':place+'の地震基盤';
-     regionText.textContent=data.overview?'見たい地点を選ぶと、関東図と同じ横縮尺でその地下を確かめられます。':'関東図と同じ横縮尺。地震波速度から推定した基盤面を表示しています。';
-     mapTip.textContent=(data.overview?'地点をクリックして同縮尺で拡大':'クリックで中心を移動')+'  ·  ドラッグで回転';
-   }else{
-     regionTitle.textContent='関東平野の堆積層の底';
-     regionText.textContent=kantoIntro;
-     mapTip.textContent='ドラッグで回転';
-   }
-   root.querySelector('.depth-legend b').textContent='0';
-   redraw();
+     const grid=neededWindow();
+     if(grid!==renderedGrid){renderedGrid=grid;regionDraw=createRenderer(grid,grid.elevation);}
+     activeData=grid;
+     regionDraw();
+   }else{kantoDraw();}
  }
- let regionalView=null;
- function saveRegionalView(){regionalView=(focused||plainView||bosoView)?{yaw:24,pitch:52,view:'south'}:{yaw,pitch,view:view.value};}
- function restoreRegionalView(){if(!regionalView)return applyView('south');({yaw,pitch}=regionalView);view.value=regionalView.view;focused=false;plainView=false;bosoView=false;}
+ function redraw(){if(!scheduled){scheduled=true;requestAnimationFrame(paint);}}
+ function interacting(){
+   movingUntil=performance.now()+130;clearTimeout(settleTimer);settleTimer=setTimeout(redraw,145);
+ }
+ function wideSpan(){
+   const [w,h]=dimensions(),ca=Math.cos(yaw*deg),sa=Math.sin(yaw*deg),st=Math.sin(pitch*deg),ct=Math.cos(pitch*deg);
+   let lo=Infinity,hi=-Infinity,top=Infinity,bottom=-Infinity;
+   for(const [x,y,z] of wideReference){
+     const u=x*ca+y*sa,v=(x*sa-y*ca)*st-z*Number(vertical.value)*ct;
+     lo=Math.min(lo,u);hi=Math.max(hi,u);top=Math.min(top,v);bottom=Math.max(bottom,v);
+   }
+   return Math.min(w,h)/Math.min((w-2*(w<450?18:30))/(hi-lo),(h-60)/(bottom-top));
+ }
+ function japanCamera(){
+   const [west,south,east,north]=JapanAtlas.bounds;
+   const lon=(west+east)/2,lat=(south+north)/2,[w,h]=dimensions();
+   const span=Math.max((east-west+.4)*gridProjection(lat)/Math.max(1,w-40),(north-south+.4)*kmDegree/Math.max(1,h-48))*Math.min(w,h);
+   return {lon,lat,span:clamp(span,minSpan,maxSpan)};
+ }
+ function getCamera(){
+   if(camera)return {...camera};
+   if(!lastCamera)paint();
+   return {...lastCamera};
+ }
+ function snapshot(){
+   return {national,key:activeKey,view:view.value,frame:frameName(),yaw,pitch,cam:camera?{...camera}:null,
+     scale:vertical.value,plane:mode.value,coast:coast.checked,sea:sea.checked,fault:fault.checked};
+ }
+ function locationURL(s){
+   const url=new URL(location.href);
+   for(const k of ['area','place','lon','lat','span','view','z','yaw','pitch','frame','face','coast','sea','mtl'])url.searchParams.delete(k);
+   if(s.national)url.searchParams.set('area','japan');
+   if(s.national&&s.key!=='all')url.searchParams.set('place',s.key);
+   if(s.cam && s.key!=='all'){
+     url.searchParams.set('lon',s.cam.lon.toFixed(5));url.searchParams.set('lat',s.cam.lat.toFixed(5));url.searchParams.set('span',s.cam.span.toFixed(3));
+   }
+   if(s.view!==(s.key==='all'?'top':'south'))url.searchParams.set('view',s.view);
+   if(s.view==='free'){
+     url.searchParams.set('yaw',s.yaw.toFixed(2));url.searchParams.set('pitch',s.pitch.toFixed(2));
+     if(s.frame!=='wide')url.searchParams.set('frame',s.frame);
+   }
+   if(Number(s.scale)!==12)url.searchParams.set('z',s.scale);
+   if(s.plane!=='both')url.searchParams.set('face',s.plane);
+   if(!s.coast)url.searchParams.set('coast','0');
+   if(s.sea===false)url.searchParams.set('sea','0');
+   if(!s.fault)url.searchParams.set('mtl','0');
+   return url;
+ }
+ function storeEntry(push=false,state=snapshot()){
+   if(push)navIndex++;
+   const payload={atlasNavigation:1,index:navIndex,scene:state,memo:{...memo},returnPoint};
+   const method=push?'pushState':'replaceState';
+   try{history[method](payload,'',locationURL(state));}catch{history[method](payload,'');}
+   backButton.disabled=navIndex===0;
+ }
+ function remember(s){memo[s.national?'japan':'kanto']=s;}
  function applyView(value){
-   view.value=value;[yaw,pitch]=presets[value];focused=value==='wells';plainView=value==='plain';bosoView=value==='boso';if(focused)fault.checked=true;
+   view.value=value;[yaw,pitch]=presets[value];
+   focused=value==='wells';plainView=value==='plain';bosoView=value==='boso';
+   if(focused)fault.checked=true;
+   if(!national)camera=null;
  }
- async function selectModel(national){
-   const id=++requestSequence;
-   notice.hidden=true;
-   if(!national){
-     if(activeData.national)updateRegion(kantoModel,'kanto');
-     return;
+ function scaleUI(){
+   const label=Number(vertical.value)+'倍';
+   root.querySelector('output').value=label;root.querySelector('.map-multiplier').textContent=vertical.value==='1'?'実寸比 1:1':'鉛直 '+label;
+   vertical.setAttribute('aria-valuetext',vertical.value==='1'?'実寸比、1倍':label);
+   scaleButtons.forEach(b=>b.setAttribute('aria-pressed',String(b.dataset.scale===vertical.value)));
+ }
+ function syncUI(){
+   root.querySelector('.place-tools').hidden=!national;
+   root.querySelector('.move-tools').hidden=!national||activeKey==='all';
+   root.querySelector('.kanto-only').hidden=national;
+   for(const b of root.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',String((b.dataset.model==='japan')===national));
+   for(const opt of view.querySelectorAll('[value=wells],[value=plain],[value=boso]'))opt.disabled=national;
+   const current=snapshot(),name=locationName(current);
+   if(national){
+     regionChoice.value=activeKey==='all'||activeKey.startsWith('city:')?activeKey:'custom';
+     customOption.textContent=activeKey.startsWith('match:')?name:camera.lon.toFixed(2)+'°E / '+camera.lat.toFixed(2)+'°N';
+     placeName.textContent=activeKey==='all'?'日本列島の地震基盤':activeKey==='custom'?'全国の地震基盤':name+'周辺の地震基盤';
+     intro.textContent='ホイール・ピンチで拡大縮小。ドラッグで日本各地の地下をたどれます。';
+   }else{
+     placeName.textContent='関東平野の堆積層の底';intro.textContent=kantoIntro;
    }
-   if(activeData.national)return;
-   notice.textContent='全国の地震基盤データを読み込み中…';notice.hidden=false;
+   root.querySelector('.map-tip').textContent='ドラッグで移動 · ホイール／ピンチでズーム · タップで深さ · Shift＋ドラッグで回転';
+   const cam=camera??lastCamera;
+   const withinKanto=cam&&cam.lon>=138.3&&cam.lon<=140.99&&cam.lat>=34.49&&cam.lat<=37.27&&cam.span<650;
+   compareButton.hidden=national?!withinKanto:!memo.japan;
+   compareButton.textContent=national?'この地点を関東の地質図で比較':'この地点を全国モデルで比較';
+   scaleUI();
+ }
+ function install(s){
+   national=s.national;activeKey=s.key;camera=s.cam?{...s.cam}:null;
+   if(national&&!camera)camera=japanCamera();
+   activeData=national?(renderedGrid??{national:true}):kantoModel;
+   yaw=s.yaw;pitch=s.pitch;view.value=s.view;
+   focused=!national&&s.frame==='wells';bosoView=!national&&s.frame==='boso';plainView=!national&&s.frame==='plain';
+   vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;fault.checked=s.fault;inspectSequence++;inspect.hidden=true;
+   lastCamera=null;pickPoint=null;syncUI();redraw();
+ }
+ let pendingAuto=false;
+ async function go(target,kind='push'){
+   const id=++requestSequence;pendingAuto=false;notice.hidden=true;
+   if(target.national){
+     if(!JapanAtlas.bounds){notice.textContent='全国データを読み込み中…';notice.hidden=false;}
+     try{await JapanAtlas.load();}
+     catch{if(id===requestSequence){notice.textContent='全国データを取得できませんでした。「全国の地震基盤図」で再試行できます。';notice.hidden=false;}return;}
+     if(id!==requestSequence)return;
+   }
+   notice.hidden=true;
+   if(kind==='push'){
+     const prev=snapshot();remember(prev);storeEntry(false,prev);
+     if(target.key==='all'&&prev.key!=='all')returnPoint=prev;
+   }
+   install(target);storeEntry(kind==='push');
+ }
+ function matchNational(){
+   const s=snapshot();
+   return {...s,national:true,key:'match:'+s.frame,cam:getCamera(),frame:'wide',
+     view:['plain','boso','wells'].includes(s.view)?'free':s.view};
+ }
+ const initialKanto=snapshot();
+ function switchDataset(wantNational){
+   if(national===wantNational){requestSequence++;pendingAuto=false;notice.hidden=true;return;}
+   go(wantNational?(memo.japan??matchNational()):(memo.kanto??initialKanto));
+ }
+ function openOverview(){if(!national||activeKey!=='all')go({...snapshot(),national:true,key:'all',cam:null,view:'top',frame:'wide',yaw:0,pitch:90});}
+ function choosePlace(key){
+   if(key==='all'){openOverview();return;}
+   const center=cityByName.get(key.slice(5));if(!center)return;
+   const scene=activeKey==='all'?(returnPoint??memo.kanto??initialKanto):snapshot();
+   const oldYaw=yaw,oldPitch=pitch,oldZ=vertical.value;
+   yaw=scene.yaw;pitch=scene.pitch;vertical.value=scene.scale;
+   const span=wideSpan();
+   yaw=oldYaw;pitch=oldPitch;vertical.value=oldZ;
+   go({...scene,national:true,key,view:['plain','boso','wells'].includes(scene.view)?'free':scene.view,frame:'wide',cam:{lon:center[0],lat:center[1],span}});
+ }
+ locator.addEventListener('click',openOverview);
+ root.querySelectorAll('[data-model]').forEach(b=>b.addEventListener('click',()=>switchDataset(b.dataset.model==='japan')));
+ compareButton.addEventListener('click',()=>{
+   if(!national)return go(matchNational());
+   go({...snapshot(),national:false,key:'kanto',frame:'wide',cam:getCamera()});
+ });
+ regionChoice.addEventListener('change',()=>choosePlace(regionChoice.value));
+ backButton.addEventListener('click',()=>{if(navIndex>0)history.back();});
+ root.querySelector('.scope-control').addEventListener('click',()=>{
+   if(national){if(returnPoint)go(returnPoint);return;}
+   changePreset(plainView||bosoView||focused||camera?'south':'plain');
+ });
+ function changePreset(v){
+   if(national){applyView(v);storeEntry();redraw();return;}
+   const prev=snapshot();prev.view=history.state?.scene?.view??prev.view;storeEntry(false,prev);applyView(v);lastCamera=null;storeEntry(true);redraw();
+ }
+ view.addEventListener('change',()=>changePreset(view.value));
+ function adjustSettings(){scaleUI();redraw();storeEntry();}
+ for(const b of scaleButtons)b.addEventListener('click',()=>{vertical.value=b.dataset.scale;adjustSettings();});
+ vertical.addEventListener('input',()=>{interacting();scaleUI();redraw();});
+ vertical.addEventListener('change',adjustSettings);
+ sea.addEventListener('change',()=>{inspect.hidden=true;adjustSettings();});
+ coast.addEventListener('change',adjustSettings);fault.addEventListener('change',adjustSettings);
+ root.querySelectorAll('[name=plane]').forEach(r=>r.addEventListener('change',adjustSettings));
+ root.querySelectorAll('[data-orbit]').forEach(b=>b.addEventListener('click',()=>{
+   const dir=b.dataset.orbit;yaw+=dir==='left'?-15:dir==='right'?15:0;
+   pitch=clamp(pitch+(dir==='up'?8:dir==='down'?-8:0),22,90);view.value='free';redraw();storeEntry();
+ }));
+ // Keep the world point under the wheel or pinch midpoint fixed. Altitude is
+ // in exaggerated kilometres, matching the orthographic renderer.
+ function mapDelta(px,py,span,altitude,latitude){
+   const [w,h]=dimensions(),sc=Math.min(w,h)/span;
+   const u=(px-w/2)/sc,v=(py-h/2)/sc;
+   const far=(-v-altitude*Math.cos(pitch*deg))/Math.sin(pitch*deg);
+   const kx=national?gridProjection(latitude):kantoKx;
+   return [(u*Math.cos(yaw*deg)-far*Math.sin(yaw*deg))/kx,(u*Math.sin(yaw*deg)+far*Math.cos(yaw*deg))/kmDegree];
+ }
+ function groundPoint(px,py){
+   const cam=getCamera(),altitude=pickPoint?.(px,py)?.altitude??0;
+   const [lon,lat]=mapDelta(px,py,cam.span,altitude,cam.lat);
+   return {lon:cam.lon+lon,lat:cam.lat+lat,altitude};
+ }
+ function positionAnchor(anchor,px,py,span){
+   span=clamp(span,minSpan,maxSpan);
+   const latitude=anchor.lat-mapDelta(px,py,span,anchor.altitude,anchor.lat)[1];
+   const delta=mapDelta(px,py,span,anchor.altitude,latitude);
+   camera={lon:clamp(anchor.lon-delta[0],120,150),lat:clamp(latitude,22,48),span};
+   if(national&&activeKey!=='custom'){activeKey='custom';syncUI();}
+   interacting();redraw();
+   if(!national&&(span>wideSpan()*1.38||camera.lon<138.15||camera.lon>141.2||camera.lat<34.35||camera.lat>37.4))extendNational();
+ }
+ async function extendNational(){
+   if(pendingAuto)return;
+   pendingAuto=true;const id=++requestSequence;
+   if(!JapanAtlas.bounds){notice.textContent='広域の地震基盤を読み込み中…';notice.hidden=false;}
    try{
      await JapanAtlas.load();
-     if(id!==requestSequence)return;
-     updateRegion(JapanAtlas.model(null),'all');notice.hidden=true;
-   }catch(e){if(id===requestSequence)notice.textContent='全国データを読み込めませんでした。「全国」で再試行できます。';}
+     if(id!==requestSequence||national||!camera)return;
+     if(camera.span<=wideSpan()*1.38 && camera.lon>=138.15&&camera.lon<=141.2&&camera.lat>=34.35&&camera.lat<=37.4){notice.hidden=true;return;}
+     const local=gestureOrigin?.national===false?gestureOrigin:(memo.kanto??initialKanto);
+     remember(local);storeEntry(false,local);
+     const next={...snapshot(),national:true,key:'custom',view:'free',frame:'wide',cam:{...camera}};
+     install(next);storeEntry(true);gestureOrigin=null;
+   }catch{if(id===requestSequence){notice.textContent='全国データを取得できませんでした。全国ボタンで再試行できます。';notice.hidden=false;return;}}
+   finally{if(id===requestSequence)pendingAuto=false;}
+   if(id===requestSequence)notice.hidden=true;
  }
- root.querySelectorAll('[data-model]').forEach(b=>b.addEventListener('click',()=>selectModel(b.dataset.model==='japan')));
- function regional(center,key='custom'){updateRegion(JapanAtlas.model(center),key);}
- regionChoice.addEventListener('change',()=>regional(cityByName.get(regionChoice.value.slice(5))??null,regionChoice.value));
- root.querySelectorAll('[data-pan]').forEach(b=>b.addEventListener('click',()=>{
-   if(!activeData.national||activeData.overview)return;
-   const delta={w:[-50,0],e:[50,0],n:[0,50],s:[0,-50]}[b.dataset.pan];
-   regional(JapanAtlas.clampCenter(activeData.center[0]+delta[0]/activeData.kx,activeData.center[1]+delta[1]/activeData.ky));
- }));
- const scaleButtons=[...root.querySelectorAll('[data-scale]')];
- function applyScale(){
-   const n=Number(vertical.value),label=n+'倍';
-   root.querySelector('output').value=label;
-   root.querySelector('.map-multiplier').textContent=n===1?'実寸比 1:1':'鉛直 '+label;
-   vertical.setAttribute('aria-valuetext',n===1?'実寸比、1倍':label);
-   scaleButtons.forEach(b=>b.setAttribute('aria-pressed',String(Number(b.dataset.scale)===n)));
-   redraw();
+ let gestureOrigin=null,wheelEnd;
+ function beginGesture(){
+   inspectSequence++;inspect.hidden=true;
+   if(!gestureOrigin){gestureOrigin=snapshot();storeEntry(false,gestureOrigin);}
  }
- for(const button of scaleButtons)button.addEventListener('click',()=>{vertical.value=button.dataset.scale;applyScale();});
- vertical.addEventListener('input',applyScale);
- root.querySelector('.scope-control').addEventListener('click',()=>{
-   if(activeData.national){regional(null,'all');return;}
-   applyView(plainView||bosoView||focused?'south':'plain');redraw();
- });
- root.querySelectorAll('[data-orbit]').forEach(b=>b.addEventListener('click',()=>{
-   const dir=b.dataset.orbit;
-   yaw+=dir==='left'?-15:dir==='right'?15:0;
-   pitch=clamp(pitch+(dir==='up'?8:dir==='down'?-8:0),22,90);
-   view.value='free';redraw();
- }));
- view.addEventListener('change',()=>{applyView(view.value);redraw();});
- coast.addEventListener('change',redraw);
- root.querySelectorAll('[name=plane]').forEach(radio=>radio.addEventListener('change',redraw));
- fault.addEventListener('change',redraw);
- document.querySelector('.about-link').addEventListener('click',()=>{root.querySelector('#sources').open=true;});
- canvas.addEventListener('pointerdown',e=>{
-   if(drag||e.button!==0)return;
-   drag={x:e.clientX,y:e.clientY,yaw,pitch,id:e.pointerId,moved:false};canvas.setPointerCapture(e.pointerId);
- });
- canvas.addEventListener('pointermove',e=>{
-   if(!drag||e.pointerId!==drag.id)return;
-   const dx=e.clientX-drag.x,dy=e.clientY-drag.y;
-   if(!drag.moved&&Math.abs(dx)+Math.abs(dy)<4)return;
-   drag.moved=true;yaw=drag.yaw-dx*.40;pitch=clamp(drag.pitch+dy*.36,22,90);view.value='free';redraw();
- });
- canvas.addEventListener('pointerup',e=>{
-   if(!drag||drag.id!==e.pointerId)return;
-   const tap=!drag.moved;drag=null;
-   if(tap&&activeData.national&&pickPoint){
-     const box=canvas.getBoundingClientRect();
-     const coords=pickPoint(e.clientX-box.left,e.clientY-box.top);if(coords)regional(coords);
+ function finishGesture(){
+   if(!gestureOrigin)return;
+   const before=gestureOrigin;gestureOrigin=null;
+   const after=snapshot();
+   if(before.national===after.national&&JSON.stringify(before)!==JSON.stringify(after)){
+     if(before.key==='all'&&after.key==='custom')returnPoint=after;
+     storeEntry(true,after);
    }
+   syncUI();redraw();
+ }
+ function zoomAt(px,py,factor){
+   const start=getCamera(),anchor=groundPoint(px,py);
+   positionAnchor(anchor,px,py,start.span*factor);
+ }
+ canvas.addEventListener('wheel',e=>{
+   e.preventDefault();beginGesture();
+   const r=canvas.getBoundingClientRect(),units=e.deltaMode===1?16:e.deltaMode===2?r.height:1;
+   const step=clamp(e.deltaY*units*(e.ctrlKey?.012:.0025),-1,1);
+   zoomAt(e.clientX-r.left,e.clientY-r.top,Math.exp(step));
+   clearTimeout(wheelEnd);wheelEnd=setTimeout(finishGesture,220);
+ },{passive:false});
+ for(const b of root.querySelectorAll('[data-zoom]'))b.addEventListener('click',()=>{
+   const [w,h]=dimensions();beginGesture();zoomAt(w/2,h/2,b.dataset.zoom==='in'?1/1.6:1.6);finishGesture();
  });
- canvas.addEventListener('pointercancel',()=>{drag=null;});
+ for(const b of root.querySelectorAll('[data-pan]'))b.addEventListener('click',()=>{
+   const [w,h]=dimensions(),delta={w:[-1,0],e:[1,0],n:[0,1],s:[0,-1]}[b.dataset.pan];
+   beginGesture();const c=getCamera();
+   camera={lon:clamp(c.lon+delta[0]*.25*c.span/gridProjection(c.lat),120,150),lat:clamp(c.lat+delta[1]*.25*c.span/kmDegree,22,48),span:c.span};
+   activeKey='custom';finishGesture();
+ });
+ const pointers=new Map();
+ let gesture=null;
+ function localPoint(e){const box=canvas.getBoundingClientRect();return {x:e.clientX-box.left,y:e.clientY-box.top};}
+ function twoFingers(){
+   const [a,b]=pointers.values();
+   return {x:(a.x+b.x)/2,y:(a.y+b.y)/2,length:Math.max(2,Math.hypot(a.x-b.x,a.y-b.y))};
+ }
+ function resetPointerGesture(rotate=false){
+   if(pointers.size>=2){
+     const m=twoFingers();
+     gesture={type:'pinch',x:m.x,y:m.y,length:m.length,anchor:groundPoint(m.x,m.y),span:getCamera().span,moved:true};
+   }else{
+     const pt=pointers.values().next().value;
+     gesture={type:rotate?'rotate':'pan',x:pt.x,y:pt.y,anchor:groundPoint(pt.x,pt.y),span:getCamera().span,yaw,pitch,moved:false};
+   }
+ }
+ canvas.addEventListener('pointerdown',e=>{
+   if(e.button!==0&&e.button!==2)return;
+   clearTimeout(wheelEnd);beginGesture();pointers.set(e.pointerId,localPoint(e));canvas.setPointerCapture(e.pointerId);
+   if(pointers.size<=2)resetPointerGesture(e.shiftKey||e.button===2);
+ });
+ canvas.addEventListener('contextmenu',e=>e.preventDefault());
+ canvas.addEventListener('pointermove',e=>{
+   if(!pointers.has(e.pointerId)||!gesture)return;
+   const p=localPoint(e);pointers.set(e.pointerId,p);
+   if(pointers.size>=2){
+     const m=twoFingers();positionAnchor(gesture.anchor,m.x,m.y,gesture.span*gesture.length/m.length);return;
+   }
+   const dx=p.x-gesture.x,dy=p.y-gesture.y;
+   if(!gesture.moved&&Math.abs(dx)+Math.abs(dy)<3)return;
+   gesture.moved=true;
+   if(gesture.type==='rotate'){
+     yaw=gesture.yaw-dx*.38;pitch=clamp(gesture.pitch+dy*.34,22,90);view.value='free';interacting();redraw();
+   }else positionAnchor(gesture.anchor,p.x,p.y,gesture.span);
+ });
+ function release(e){
+   if(!pointers.delete(e.pointerId))return;
+   if(pointers.size){resetPointerGesture();return;}
+   const tap=gesture&&!gesture.moved&&e.type==='pointerup';
+   gesture=null;finishGesture();
+   if(tap&&pickPoint){
+     const p=localPoint(e),sample=pickPoint(p.x,p.y);
+     if(!sample?.hit){inspect.hidden=true;return;}
+     const height=v=>v==null?'データなし':(v<0?'海面下 ':'標高 ')+Math.abs(Math.round(v)).toLocaleString('ja-JP')+' m';
+     const base=sample.base==null?null:-sample.base*10;
+     inspect.textContent='表示面の概算　'+(sample.marine?'海底 ':'地表 ')+height(sample.surface)+' ／ '+(sample.seismic?'地震基盤 ':'地質基盤 ')+height(base);
+     inspect.hidden=false;
+     if(sample.seismic){
+       const seq=++inspectSequence;
+       JapanAtlas.cellAt(sample.lon,sample.lat).then(cell=>{
+         if(!cell||seq!==inspectSequence||inspect.hidden)return;
+         inspect.textContent='約1 kmメッシュ（1 m丸め）　'+(cell.marine?'海底 ':'地表 ')+height(cell.surface)+' ／ 地震基盤 '+height(cell.basement);
+       }).catch(()=>{ /* The interpolated display values remain available. */ });
+     }
+   }
+ }
+ canvas.addEventListener('pointerup',release);canvas.addEventListener('pointercancel',release);
+ canvas.addEventListener('lostpointercapture',release);
+ canvas.addEventListener('dblclick',e=>{
+   const p=localPoint(e);beginGesture();zoomAt(p.x,p.y,.5);finishGesture();
+ });
+ function urlScene(){
+   const q=new URLSearchParams(location.search),isJapan=q.get('area')==='japan';
+   const validView=q.get('view'),hasRegion=q.has('lon')&&q.has('lat')&&q.has('span');
+   let v=(validView==='free'||Object.hasOwn(presets,validView))?validView:(isJapan&&!hasRegion?'top':'south');
+   if(isJapan&&['boso','wells','plain'].includes(v))v='south';
+   const angles=presets[v]??presets.south;
+   const num=(k,d,min,max)=>q.has(k)&&Number.isFinite(Number(q.get(k)))?clamp(Number(q.get(k)),min,max):d;
+   let cam=hasRegion?{lon:num('lon',139.9,120,150),lat:num('lat',35.8,22,48),span:num('span',300,minSpan,maxSpan)}:null;
+   const place=q.get('place')??'custom';
+   const key=isJapan?(cam?(place.startsWith('city:')&&cityByName.has(place.slice(5))||place.startsWith('match:')?place:'custom'):'all'):'kanto';
+   const f=v==='free'?q.get('frame'):v;
+   return {...initialKanto,national:isJapan,key,cam,view:v,frame:['boso','plain','wells'].includes(f)?f:'wide',
+     yaw:num('yaw',angles[0],-36000,36000),pitch:num('pitch',angles[1],22,90),scale:String(num('z',12,1,30)),
+     plane:['both','bottom','land'].includes(q.get('face'))?q.get('face'):'both',coast:q.get('coast')!=='0',sea:q.get('sea')!=='0',fault:q.get('mtl')!=='0'};
+ }
+ function restoreEntry(entry){
+   clearTimeout(wheelEnd);gestureOrigin=null;pointers.clear();gesture=null;
+   if(entry?.atlasNavigation===1){
+     navIndex=entry.index;Object.assign(memo,entry.memo);returnPoint=entry.returnPoint;
+     return go(entry.scene,'restore');
+   }
+   navIndex=0;return go(urlScene(),'restore');
+ }
+ window.addEventListener('popstate',e=>restoreEntry(e.state));
+ document.querySelector('.about-link').addEventListener('click',e=>{e.preventDefault();const d=root.querySelector('#sources');d.open=true;d.scrollIntoView();});
+ document.querySelector('.brand').addEventListener('click',e=>{e.preventDefault();root.querySelector('#map').scrollIntoView();});
  new ResizeObserver(redraw).observe(canvas);
- const initialParams=new URLSearchParams(location.search);
- const initialView=initialParams.get('view');
- if(Object.hasOwn(presets,initialView))applyView(initialView);
- palette();applyScale();
- if(initialParams.get('area')==='japan')selectModel(true);
+ palette();restoreEntry(history.state);
 })();
