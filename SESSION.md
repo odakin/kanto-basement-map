@@ -1,1 +1,1 @@
-The public map is served from [docs/index.html](docs/index.html). Its geological sources, display limits, and tectonic-line interpretation are listed on that page. Updates to the published map use the main branch.
+The [public map](https://odakin.github.io/kanto-basement-map/) opens on the Kanto region. The local geological basement and the national seismic bedrock have separate views. Sources and display limits are in [the map](docs/index.html#sources). Updates are published from main.
