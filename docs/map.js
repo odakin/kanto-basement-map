@@ -12,8 +12,10 @@
  const compass=root.querySelector('.compass-needle'),pivotMark=root.querySelector('.orbit-pivot');
  const tiltReadout=root.querySelector('.tilt-readout');
  const touchHelp=matchMedia('(pointer:coarse)');
- let dragAction='orbit';
+ const dragActionByMap={kanto:'orbit',japan:'pan'};
+ function activeMapKey(){return national?'japan':'kanto';}
  function syncDragAction(){
+   const dragAction=dragActionByMap[activeMapKey()];
    for(const choice of dragChoices)choice.checked=choice.value===dragAction;
    const primary=dragAction==='orbit'?'回転':'移動',alternate=dragAction==='orbit'?'移動':'回転';
    root.querySelector('.map-tip').textContent=touchHelp.matches
@@ -21,7 +23,7 @@
      : 'ドラッグで'+primary+' · 右ドラッグで'+alternate+' · ホイールでズーム · クリックで深さ';
  }
  for(const choice of dragChoices)choice.addEventListener('change',()=>{
-   dragAction=choice.value;
+   dragActionByMap[activeMapKey()]=choice.value;
    syncDragAction();
  });
  touchHelp.addEventListener('change',syncDragAction);
@@ -838,7 +840,7 @@
      gesture={type:'pinch',x:m.x,y:m.y,length:m.length,anchor:groundPoint(m.x,m.y),span:getCamera().span,moved:true};
    }else{
      const pt=pointers.values().next().value;
-     const orbit=(dragAction==='orbit')!==alternate;
+     const orbit=(dragActionByMap[activeMapKey()]==='orbit')!==alternate;
      gesture={type:orbit?'rotate':'pan',x:pt.x,y:pt.y,anchor:groundPoint(pt.x,pt.y),
               span:getCamera().span,yaw,pitch,moved:continued,allowTap:!continued&&!alternate};
    }
