@@ -1,7 +1,7 @@
 /* Geometric vertical projections, not inferred dips. Split each trace at the
    edges of the very same terrain triangles used by the surface renderer. */
 const TraceCurtains=(()=>{
-  function panels(data,segments,ground,base,missing,basementModel,marine){
+  function panels(data,segments,ground,base,missing,basementModel,marine,seismicBase=null){
     const {w,h,sw,ne}=data,dx=(ne[0]-sw[0])/(w-1),dy=(ne[1]-sw[1])/(h-1);
     const result=[];
     for(const s of segments){
@@ -29,26 +29,36 @@ const TraceCurtains=(()=>{
         if(i<0||j<0)continue;
         const lower=mx-i+my-j<=1;
         const ids=lower?[k,k+1,k+w]:[k+w+1,k+w,k+1];
-        if(ids.some(id=>ground[id]===-32768||base[id]===missing||basementModel[id]!==basementModel[ids[0]]))continue;
+        if(ids.some(id=>ground[id]===-32768))continue;
+        const seismic=ids.some(id=>base[id]===missing||basementModel[id]!==basementModel[ids[0]]);
+        if(seismic&&(!seismicBase||ids.some(id=>seismicBase[id]===-32768)))continue;
         function vertex(t){
           const a=u+t*du-i,b=v+t*dv-j,weights=lower?[1-a-b,a,b]:[a+b-1,1-a,1-b];
           let top=0,bottom=0;
-          for(let m=0;m<3;m++){top+=ground[ids[m]]*weights[m]/1000;bottom-=base[ids[m]]*weights[m]/100;}
+          for(let m=0;m<3;m++){
+            const id=ids[m];
+            top+=ground[id]*weights[m]/1000;
+            bottom+=(seismic?seismicBase[id]/1000:-base[id]/100)*weights[m];
+          }
           return {x:s.x+t*s.vx,y:s.y+t*s.vy,top,bottom,phase:s.along+t*s.length};
         }
         const a=vertex(t0),b=vertex(t1);
         if(a.top<=a.bottom&&b.top<=b.bottom)continue;
         // A few metres of rounding can cross at a thin edge.
         a.bottom=Math.min(a.bottom,a.top);b.bottom=Math.min(b.bottom,b.top);
-        result.push({a,b,line:s.line,kind:s.kind,sea:ids.reduce((count,id)=>count+marine[id],0)>=2});
+        result.push({a,b,seismic,line:s.line,kind:s.kind,sea:ids.reduce((count,id)=>count+marine[id],0)>=2});
       }
     }
     return result;
   }
-  const colors=[null,[182,54,44],[32,59,178],[127,55,101]];
-  function rasterize(panels,layers,showSea,toScreen,width,height,scale,baseDepth){
+  // Normal MTL / ISTL, optional hypothesis, seismic lower edge, and faint
+  // infill between inferred-line dashes. The trace on the terrain stays dashed.
+  const red=[182,54,44], blue=[32,59,178];
+  const colors=[null,red,blue,[127,55,101],[105,65,142],red,blue];
+  const opacity=[0,.53,.53,.28,.9,.18,.18];
+  function rasterize(panels,layers,showSea,toScreen,width,height,scale,baseDepth,dpr=1){
     const depth=new Float32Array(width*height).fill(-Infinity),ink=new Uint8Array(width*height);
-    function triangle(a,b,c,kind,color){
+    function triangle(a,b,c,kind,color,seismic){
       const ux=b[0]-a[0],uy=b[1]-a[1],vx=c[0]-a[0],vy=c[1]-a[1],det=ux*vy-uy*vx;
       if(Math.abs(det)<1e-6)return;
       const left=Math.max(0,Math.floor(Math.min(a[0],b[0],c[0]))),right=Math.min(width-1,Math.ceil(Math.max(a[0],b[0],c[0])));
@@ -59,16 +69,21 @@ const TraceCurtains=(()=>{
         const i=y*width+x,z=a[2]+u*(b[2]-a[2])+v*(c[2]-a[2]);
         if(z<=baseDepth[i]||z<=depth[i])continue;
         const phase=scale*(a[3]+u*(b[3]-a[3])+v*(c[3]-a[3]));
-        if(!TectonicLines.inkAt(kind,phase))continue;
-        depth[i]=z;ink[i]=color;
+        const strong=TectonicLines.inkAt(kind,phase);
+        if(!strong&&kind!=='inferred')continue;
+        const aboveBase=a[4]+u*(b[4]-a[4])+v*(c[4]-a[4]);
+        depth[i]=z;
+        ink[i]=!strong?color+4:seismic&&aboveBase<1.4*dpr?4:color;
       }
     }
     for(const panel of panels){
       if(!TectonicLines.visible(panel,layers)||(panel.sea&&!showSea))continue;
       const {a,b,kind,line}=panel;
       const at=toScreen(a,a.top),ab=toScreen(a,a.bottom),bt=toScreen(b,b.top),bb=toScreen(b,b.bottom);
+      // All top/bottom pairs have the same projected x, in orthographic view.
+      at[4]=Math.abs(at[1]-ab[1]);bt[4]=Math.abs(bt[1]-bb[1]);ab[4]=bb[4]=0;
       const color=kind==='hypothesis'?3:line==='istl'?2:1;
-      triangle(at,ab,bt,kind,color);triangle(ab,bt,bb,kind,color);
+      triangle(at,ab,bt,kind,color,panel.seismic);triangle(ab,bt,bb,kind,color,panel.seismic);
     }
     return {depth,ink};
   }
@@ -79,7 +94,7 @@ const TraceCurtains=(()=>{
   }
   function put(pixels,wall,pos){
     const color=wall.ink[pos];
-    blend(pixels,pos*4,colors[color],color===3?.28:.46);
+    blend(pixels,pos*4,colors[color],opacity[color]);
   }
   return {panels,rasterize,put,blend};
 })();

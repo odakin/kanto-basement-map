@@ -183,3 +183,5 @@ footer {border-top:1px solid #cad5c6;padding:12px 0;color:#50645a;font-size:12px
 @media(pointer:coarse){.structure-row .trace-overview,.trace-options summary{min-height:44px}}
 
 .tools .view-tools+.overlays{border-top:1px solid var(--line)}.structure-row .line-id{width:11px}.structure-tools .hypothesis-option{font-size:13px}@media(max-width:540px){.tools .structure-tools{order:2}}
+
+.curtain-source-key{color:#6a4281}

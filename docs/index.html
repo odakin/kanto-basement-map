@@ -6,10 +6,10 @@
   <meta name="theme-color" content="#123d38">
   <title>日本の地下地図｜関東平野と全国の基盤を3Dで見る</title>
   <meta name="description" content="関東平野の地質基盤と日本各地の地震基盤を、地表と重ねて立体表示。実寸比と鉛直強調を切り替え、各地を同じ縮尺で比較できます。">
-  <link rel="stylesheet" href="map.css?v=structures9">
+  <link rel="stylesheet" href="map.css?v=kanto10">
   <script defer src="model.js?v=wide"></script><script defer src="elevation.js?v=wide"></script>
-  <script defer src="kanto-sea.js"></script>
-  <script defer src="japan.js?v=coast6"></script><script defer src="mtl-traces.js"></script><script defer src="istl-traces.js"></script><script defer src="tectonic-lines.js"></script><script defer src="trace-curtains.js"></script><script defer src="map.js?v=structures9"></script>
+  <script defer src="kanto-sea.js"></script><script defer src="kanto-curtain-base.js"></script>
+  <script defer src="japan.js?v=coast6"></script><script defer src="mtl-traces.js"></script><script defer src="istl-traces.js"></script><script defer src="tectonic-lines.js"></script><script defer src="trace-curtains.js?v=kanto10"></script><script defer src="map.js?v=kanto10"></script>
 </head>
 <body>
 <div class="topbar"><div class="topbar-inner">
@@ -29,7 +29,7 @@
           <button type="button" data-model="japan" aria-pressed="false">全国の地震基盤図</button>
         </div>
       </nav>
-      <div class="map-head"><h2>地表と堆積層の底</h2><button type="button" class="scope-control">平野を拡大</button><span class="map-multiplier" aria-label="現在の鉛直倍率">鉛直 12倍</span></div>
+      <div class="map-head"><h2>地表と堆積層の底</h2><button type="button" class="scope-control">平野を拡大</button><span class="map-multiplier" aria-label="現在の鉛直倍率">鉛直 10倍</span></div>
       <div class="sheet">
         <canvas role="img" aria-describedby="gesture-help" aria-label="回転と移動を切り替えられる立体地図。回転モードではドラッグまたは1本指で視点を回せます。"></canvas>
         <i class="orbit-pivot" aria-hidden="true" hidden></i>
@@ -68,7 +68,7 @@
           <span class="trace-stop-name"></span>
           <button type="button" data-trace-step="1">次の区間 →</button>
         </div>
-      <p class="curtain-caption" hidden>半透明の帯は地表・海底から基盤までの鉛直投影です。断層の傾きは表していません。</p>
+      <p class="curtain-caption" hidden>半透明の帯は地表・海底から基盤への鉛直投影です。<span class="curtain-source-key">関東図の紫の下端は、地震基盤で補った部分です。</span></p>
       <p class="inspect-info" role="status" hidden></p>
       <div class="map-commands"><p class="map-tip" id="gesture-help">ドラッグで回転</p><button type="button" class="compare-here" hidden>この地点を全国モデルで比較</button></div>
     </section>
@@ -84,17 +84,17 @@
         </div>
       </fieldset>
       <section class="scale-tools">
-        <div class="scale-heading"><label for="vertical">深さ・高さの倍率</label><output for="vertical">12倍</output></div>
-        <input id="vertical" class="km-vertical" type="range" min="1" max="30" step="0.1" value="12" aria-describedby="scale-explainer">
+        <div class="scale-heading"><label for="vertical">深さ・高さの倍率</label><output for="vertical">10倍</output></div>
+        <input id="vertical" class="km-vertical" type="range" min="1" max="30" step="0.1" value="10" aria-describedby="scale-explainer">
         <div class="presets" aria-label="倍率のプリセット">
-          <button type="button" data-scale="1">実寸比 1:1</button><button type="button" data-scale="5">5倍</button><button type="button" data-scale="12">12倍</button><button type="button" data-scale="20">20倍</button>
+          <button type="button" data-scale="1">実寸比 1:1</button><button type="button" data-scale="5">5倍</button><button type="button" data-scale="10">10倍</button><button type="button" data-scale="20">20倍</button>
         </div>
         <p class="hint" id="scale-explainer">1倍で縦と横が同じ縮尺になります。</p>
       </section>
       <fieldset class="overlays structure-tools"><legend>構造線</legend>
         <div class="structure-row"><label><span><i class="line-id red-id"></i>中央構造線</span><input type="checkbox" class="km-mtl" checked></label><button type="button" class="trace-overview" data-follow="mtl" aria-label="全国で中央構造線をたどる">たどる →</button></div>
         <div class="structure-row"><label><span><i class="line-id blue-id"></i>糸魚川―静岡構造線</span><input type="checkbox" class="km-istl" checked></label><button type="button" class="trace-overview" data-follow="istl" aria-label="全国で糸魚川―静岡構造線をたどる">たどる →</button></div>
-        <label class="curtain-option"><span>基盤までカーテンを下ろす</span><input type="checkbox" class="km-curtain" aria-describedby="curtain-hint"></label>
+        <label class="curtain-option"><span>基盤までカーテンを下ろす</span><input type="checkbox" checked class="km-curtain" aria-describedby="curtain-hint"></label>
         <p class="hint" id="curtain-hint">地表・海底と基盤の両方に値がある区間を鉛直につなぎます。</p>
         <details class="trace-options"><summary>中央構造線の延長仮説</summary>
           <div class="tect-key"><label class="hypothesis-option"><span><i class="mtl-hypothesis"></i>中央構造線の延長仮説</span><input type="checkbox" class="km-hypotheses"></label>
@@ -116,12 +116,12 @@
     <summary>地図の読み方・データの出典</summary>
     <div class="notes"><div><h2>どこまで取り除いたか</h2>
 <p>青緑の面は、この堆積盆地ができる前からあった岩石（先新第三系）の上面です。古い堆積岩もこの基盤に含まれます。房総半島中部では、上面が現在の海面より4 km以上深くにあります。</p>
-<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。富士山、伊豆半島、房総半島南端、北関東の山地など、原図の外側の陸域では現在の地表を表示します。東京湾などで原図が基盤を示す海域にはその面を使い、図の外の海域には全国モデルの地震基盤を紫色で併記します。海底面の高さは全国モデルのS0です。種類の異なる基盤面の間に隙間を残しています。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。初期表示では高さを12倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
+<p>防災科学技術研究所の研究報告（2002年）の図11から500 mごとの等深線を読み取り、線の間を補間しました。最も深い等深線の内側は4 kmで表示し、縁の露出域との境は海面の高さで近似しています。富士山、伊豆半島、房総半島南端、北関東の山地など、原図の外側の陸域では現在の地表を表示します。東京湾などで原図が基盤を示す海域にはその面を使い、図の外の海域には全国モデルの地震基盤を紫色で併記します。海底面の高さは全国モデルのS0です。種類の異なる基盤面の間に隙間を残しています。地点直下の基盤の深さを読み取れる範囲だけに赤い縦の点線を引いています。初期表示では高さを10倍に強調しています。<a href="https://nied-repo.bosai.go.jp/records/470">防災科研『関東平野の地下地質構造』図11</a></p></div>
 <div><h2>糸魚川―静岡構造線を読む</h2>
 <p>青線はフォッサマグナ西縁の地質境界です。北端では産総研の5万分の1「糸魚川」図7.2と「小滝」図2.2で、横川断層の実線と伏在線を読み分けました。横切る別の断層でずれる場所は途切れたままです。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10014_2018_D.pdf">「糸魚川」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_10019_2010_D.pdf">「小滝」</a></p>
 <p>白馬・大町から諏訪・白州方面の破線は、防災科研研究資料245号の図3.2-2（小坂、1984）を広域用に読み取った概略経路です。この区間の位置は数km単位で見てください。安曇野から塩尻にかけての盆地では新しい堆積層が厚く、境界の位置には異なる解釈があります。<a href="https://www.j-map.bosai.go.jp/j-map/result/tn_245/html/html/3-2.html">防災科研の図と解説</a> ／ <a href="https://cdn.gsj.jp/ld/zfk/zfkdoc/1162/1162.html">産総研の5万分の1地質図幅解説</a></p>
 <p>南部は産総研「南部」図2.1・図11.1をもとに、20万分の1シームレス地質図V2の実在断層と位置・方向を照合できた部分を実線、伏在・概略部分を破線にしました。静岡市街以南と日本海側の未確認延長は図示を止めています。<a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08079_2014_D.pdf">「南部」</a> ／ <a href="https://www.gsj.jp/data/50KGM/PDF/GSJ_MAP_G050_08089_1990_D.pdf">「清水」VIII.1.3</a></p>
-<p>カーテンは地表の線を表示中の基盤面まで真下に下ろす幾何学表示です。「清水」図幅では、糸魚川―静岡構造線の断層面が西へ約25〜70度傾く例が報告されています。</p></div><div><h2>地質境界としての中央構造線</h2>
+<p>カーテンは地表の線を基盤まで真下に下ろす幾何学表示です。推定区間は地表の破線に合わせて帯の濃さを変えています。関東図で地質基盤の値を得られない陸上区間は、防災科研 J-SHIS V4 の地震基盤標高（E29）で帯の下端だけを補い、紫の縁で区別しています。どちらの値も得られない区間は空白です。「清水」図幅では、糸魚川―静岡構造線の断層面が西へ約25〜70度傾く例が報告されています。</p></div><div><h2>地質境界としての中央構造線</h2>
 <p>博物館の中央構造線マップで地質境界の経路をたどり、産総研の20万分の1日本シームレス地質図V2（2026年5月10日版）の断層線と両側の岩石を照合しました。どの断層線が中央構造線に対応するかは、この地図で二つの資料を照合した結果です。地質境界と現在の活断層が別々に走る場所があります。<a href="https://mtl-muse.com/mtl/aboutmtl/whereismtl/">大鹿村中央構造線博物館の区間別解説・地図</a> ／ <a href="https://gbank.gsj.jp/seamless/use.html">産総研地質調査総合センターの地質図（加工して使用）</a></p>
 <p><strong>実線</strong>は、博物館の経路に沿い、産総研が「実在断層」と図示し、両側の岩石の組合せも地質境界を支持する部分です。<strong>破線</strong>は伏在・推定断層、または博物館の概略経路で補った部分です。破線の中にも露頭で位置が分かる地点があります。どちらも広域図の精度です。諏訪盆地の横ずれと比企丘陵の原図の疑問符には間を空けています。</p>
 <p>九州の大分―熊本・臼杵―八代方面、関東東部の大洗・鹿島・九十九里方面への延長には異なる解釈があります。「延長の諸説」で博物館が紹介する候補を点線で表示します。<a href="https://www.gsj.jp/hazards/earthquake/kumamoto2016/kumamoto20160513-2.html">九州への延長に関する産総研の解説</a></p>

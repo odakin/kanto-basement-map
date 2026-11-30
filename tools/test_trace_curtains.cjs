@@ -25,16 +25,30 @@ for(const p of parts)for(const v of [p.a,p.b]){
 }
 assert.ok(panels(ground,[...base.slice(0,2),missing,...base.slice(3,5),missing]).every(p=>p.b.x<=1));
 assert.ok(panels(ground,base,[0,0,1,0,0,1]).every(p=>p.b.x<=1));
+const patchy=[100,110,missing,120,130,missing], seismic=[-500,-700,-900,-500,-700,-900];
+const supplemented=TraceCurtains.panels(data,[segment],ground,patchy,missing,flags,flags,seismic);
+assert.equal(supplemented.length,4);
+for(const p of supplemented){
+  assert.equal(p.seismic,p.a.x>=1);
+  for(const v of [p.a,p.b]){
+    const expected=p.seismic?-.5-.2*v.x:-1.1-.1*v.x;
+    assert.ok(Math.abs(v.bottom-expected)<1e-8);
+  }
+}
+const gaps=TraceCurtains.panels(data,[segment],ground,patchy,missing,flags,flags,seismic.map(()=>-32768));
+assert.ok(gaps.every(p=>p.b.x<=1));
 const width=46,height=36;
 const screen=(p,z)=>[3+p.x*18,9-z*13,z*.1,p.phase];
 const ocean=[1,1,1,1,1,1],seaParts=panels(ground,base,flags,ocean);
 function render(list,layers={istl:true},sea=true,front=-Infinity){
   return TraceCurtains.rasterize(list,layers,sea,screen,width,height,18,new Float32Array(width*height).fill(front));
 }
-const dashed=render(parts).ink.filter(Boolean).length;
+const dashed=render(parts).ink.filter(color=>color===2).length;
+assert.ok(render(parts).ink.includes(6));
+assert.ok(render(supplemented).ink.includes(4));
 const solid=render(parts.map(p=>({...p,kind:'mapped'}))).ink.filter(Boolean).length;
 assert.ok(solid>dashed&&dashed>0);
-assert.ok(render(parts).ink.every(color=>color===0||color===2));
+assert.ok(render(parts).ink.every(color=>color===0||color===2||color===6));
 assert.deepEqual(render(parts,{mtl:true}).ink.filter(Boolean).length,0);
 assert.equal(render(seaParts,{istl:true},false).ink.filter(Boolean).length,0);
 assert.equal(render(parts,{istl:true},true,100).ink.filter(Boolean).length,0);
