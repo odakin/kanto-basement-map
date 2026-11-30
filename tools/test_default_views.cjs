@@ -34,6 +34,27 @@ async function verify(browser, width) {
   const page = await browser.newPage({ viewport: { width, height: 800 }, hasTouch: width < 800 });
   const errors = [];
   page.on('pageerror', error => errors.push(error.message));
+  await page.goto(site+'?lon=139.89348&lat=35.62848&span=84&alt=10.04&view=free&yaw=9&pitch=19&z=1');
+  await settled(page,'kanto');
+  const initialCamera = await page.evaluate(() => history.state.scene.cam);
+  for (const scale of [5,10,20,1,30,1]) {
+    if (scale===30 || (await page.locator('#vertical').inputValue())==='30') {
+      await page.locator('#vertical').press(scale===30?'End':'Home');
+    } else {
+      await page.locator('[data-scale="'+scale+'"]').click();
+    }
+    await settled(page,'kanto');
+    const state = await page.evaluate(() => {
+      const c = document.querySelector('canvas');
+      const pixel = c.getContext('2d').getImageData(Math.floor(c.width/2),Math.floor(c.height/2),1,1).data;
+      return {cam:history.state.scene.cam, scale:history.state.scene.scale, alpha:pixel[3]};
+    });
+    assert.equal(state.scale,String(scale));
+    assert.ok(state.alpha>0,'terrain remains at the centre at '+scale+'×');
+    const {alt,...horizontal} = state.cam;
+    assert.deepEqual(horizontal,{lon:initialCamera.lon,lat:initialCamera.lat,span:initialCamera.span});
+    if (scale===1) assert.ok(Math.abs(alt-initialCamera.alt)<1e-8,'scale round trip restores the view');
+  }
   for (const [key, query, button] of routes) {
     await page.goto(site + query);
     await settled(page, key);

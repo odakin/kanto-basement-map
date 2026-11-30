@@ -10,6 +10,7 @@
  const nationalAnchors=['東京','札幌','福岡','大阪','仙台','那覇','名古屋','広島','石垣','新潟','高松','鹿児島','釧路','金沢'];
  const minPitch=-85, maxPitch=90;
  const regionalZoom=1.15,kantoHomeVertical=5,overviewVertical=10;
+ let appliedVertical=kantoHomeVertical,verticalPivot=null;
  const basinCamera={lon:139.80162,lat:35.70523,alt:-1,span:84};
  const narrowBasinCamera={lon:139.69,lat:35.726,alt:-.2,span:94};
  const dragChoices=[...root.querySelectorAll('[name=drag-action]')];
@@ -900,6 +901,7 @@
    activeData=national?(renderedGrid??{national:true}):kantoModel;
    yaw=s.yaw;pitch=s.pitch;view.value=s.view;
    focused=!national&&s.frame==='wells';bosoView=!national&&s.frame==='boso';plainView=!national&&s.frame==='plain';
+   appliedVertical=Number(s.scale);verticalPivot=null;
    vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;exterior.checked=s.exterior!==false;fault.checked=s.fault;istl.checked=s.istl!==false;curtain.checked=s.curtain??true;alternatives.checked=!!s.hypotheses;inspectSequence++;inspect.hidden=true;
    coastCurtain.checked=s.coastCurtain!==false;mappedOnly.checked=!!s.mappedOnly;
    if(national&&(s.autoFit||!camera))fitCurrentPlace();
@@ -977,7 +979,8 @@
      if(activeKey==='all')return openDefault('all');
    }
    if(!national)storeEntry();
-   if(v==='auto')vertical.value=String(overviewVertical);
+   verticalPivot=null;
+   if(v==='auto'){appliedVertical=overviewVertical;vertical.value=String(appliedVertical);}
    applyView(v);lastCamera=null;scaleUI();storeEntry(!national);redraw();
  }
  view.addEventListener('change',()=>{
@@ -986,19 +989,38 @@
    changePreset(requested);
  });
  function adjustSettings(){
+   verticalPivot=null;
    if(national&&camera&&camera===fittedCamera)fitCurrentPlace();
    scaleUI();redraw();storeEntry();
  }
- function keepHorizontalFrame(){
-   if(camera&&camera!==fittedCamera)return;
-   camera=getCamera();fittedCamera=null;
+ function setVertical(next){
+   if(next===appliedVertical)return;
+   const [width,height]=dimensions();
+   if(!verticalPivot||verticalPivot.camera!==camera||verticalPivot.width!==width||verticalPivot.height!==height){
+     // A native range input already holds the new scale. Pick from the old frame.
+     vertical.value=String(appliedVertical);
+     if(scheduled||!pickPoint)paint();
+     const previous=getCamera();
+     const center=pickPoint?.(width/2,height/2);
+     // At a low pitch the centre can be sky while terrain is visible below or above.
+     const sample=center?.hit?center:[.75,.25,.95,.05].map(y=>pickPoint?.(width/2,height*y)).find(p=>p?.hit);
+     const targetHeight=previous.alt??0;
+     const altitude=sample?.hit?sample.altitude/appliedVertical:targetHeight;
+     verticalPivot={width,height,altitude,offset:(targetHeight-altitude)*appliedVertical};
+     camera=previous;fittedCamera=null;
+   }
+   // Preserve the projected distance between the camera target and the picked
+   // terrain. Exaggerate only the relief around that elevation.
+   camera={...camera,alt:verticalPivot.altitude+verticalPivot.offset/next};
+   verticalPivot.camera=camera;
+   appliedVertical=next;vertical.value=String(next);
+   scaleUI();redraw();
  }
  for(const b of scaleButtons)b.addEventListener('click',()=>{
-   if(vertical.value===b.dataset.scale)return;
-   keepHorizontalFrame();vertical.value=b.dataset.scale;adjustSettings();
+   setVertical(Number(b.dataset.scale));storeEntry();
  });
- vertical.addEventListener('input',()=>{keepHorizontalFrame();interacting();scaleUI();redraw();});
- vertical.addEventListener('change',adjustSettings);
+ vertical.addEventListener('input',()=>{setVertical(Number(vertical.value));interacting();});
+ vertical.addEventListener('change',()=>{setVertical(Number(vertical.value));storeEntry();});
  exterior.addEventListener('change',()=>{inspectSequence++;inspect.hidden=true;adjustSettings();});
  sea.addEventListener('change',()=>{inspect.hidden=true;adjustSettings();});
  coast.addEventListener('change',adjustSettings);fault.addEventListener('change',adjustSettings);istl.addEventListener('change',adjustSettings);
