@@ -792,14 +792,15 @@
    return {national,key,view:'auto',frame:national?'wide':'plain',yaw,pitch,
      cam:null,autoFit:national,scale:String(national?overviewVertical:kantoHomeVertical),
      plane:'both',coast:true,sea:true,coastCurtain:true,exterior:true,
-     fault:national,istl:true,curtain:!national,hypotheses:false,mappedOnly:false,
+     fault:national,istl:true,curtain:true,hypotheses:false,mappedOnly:false,
      drag:national?'pan':'orbit',tour:traceStops.find(stop=>stop.key===key)?.key??null};
  }
+ function matchesPreset(scene,preset){
+   return Object.keys(preset).every(field=>
+     field==='cam'&&preset.autoFit?scene.autoFit:scene[field]===preset[field]);
+ }
  function matchesDefault(key){
-   if(activeKey!==key)return false;
-   const current=snapshot(),target=defaultScene(key);
-   return Object.keys(target).every(field=>
-     field==='cam'&&target.autoFit?current.autoFit:current[field]===target[field]);
+   return activeKey===key&&matchesPreset(snapshot(),defaultScene(key));
  }
  function openDefault(key){
    return go(defaultScene(key),matchesDefault(key)?'replace':'push');
@@ -832,7 +833,7 @@
  }
  function storeEntry(push=false,state=snapshot()){
    if(push)navIndex++;
-   const payload={atlasNavigation:1,openingVersion:7,index:navIndex,scene:state,memo:{...memo},returnPoint};
+   const payload={atlasNavigation:1,openingVersion:8,index:navIndex,scene:state,memo:{...memo},returnPoint};
    const method=push?'pushState':'replaceState';
    try{history[method](payload,'',locationURL(state));}catch{history[method](payload,'');}
    backButton.disabled=navIndex===0;
@@ -899,7 +900,7 @@
    activeData=national?(renderedGrid??{national:true}):kantoModel;
    yaw=s.yaw;pitch=s.pitch;view.value=s.view;
    focused=!national&&s.frame==='wells';bosoView=!national&&s.frame==='boso';plainView=!national&&s.frame==='plain';
-   vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;exterior.checked=s.exterior!==false;fault.checked=s.fault;istl.checked=s.istl!==false;curtain.checked=s.curtain??!s.national;alternatives.checked=!!s.hypotheses;inspectSequence++;inspect.hidden=true;
+   vertical.value=s.scale;mode.value=s.plane;coast.checked=s.coast;sea.checked=s.sea!==false;exterior.checked=s.exterior!==false;fault.checked=s.fault;istl.checked=s.istl!==false;curtain.checked=s.curtain??true;alternatives.checked=!!s.hypotheses;inspectSequence++;inspect.hidden=true;
    coastCurtain.checked=s.coastCurtain!==false;mappedOnly.checked=!!s.mappedOnly;
    if(national&&(s.autoFit||!camera))fitCurrentPlace();
    lastCamera=null;pickPoint=null;syncUI();redraw();
@@ -1221,7 +1222,14 @@
    clearTimeout(wheelEnd);gestureOrigin=null;pointers.clear();gesture=null;pivotMark.hidden=true;
    if(entry?.atlasNavigation===1){
      navIndex=entry.index;Object.assign(memo,{kanto:null,japan:null},entry.memo);returnPoint=entry.returnPoint;
-     const legacy=(entry.openingVersion??0)<7;
+     const legacy=(entry.openingVersion??0)<8;
+     if(legacy){
+       // Upgrading a tab can also bring back a cached, untouched national preset.
+       // Keep customized return locations and apply the new default only to presets.
+       const upgrade=s=>s?.national&&s.curtain===false&&matchesPreset(s,{...defaultScene(s.key),curtain:false})
+         ?{...s,curtain:true}:s;
+       memo.japan=upgrade(memo.japan);returnPoint=upgrade(returnPoint);
+     }
      if((entry.openingVersion??0)<6){
        const oldHome=s=>s&&isKantoOpening(s.national,s.view,s.cam)&&Number(s.scale)===overviewVertical;
        if(oldHome(memo.kanto))memo.kanto={...memo.kanto,scale:String(kantoHomeVertical)};

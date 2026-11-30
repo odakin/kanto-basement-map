@@ -11,7 +11,7 @@ const routes = [
   ['istl', '?area=japan&place=istl', '[data-follow=istl]'],
 ];
 const custom = '?area=japan&place=custom&lon=139.8&lat=35.7&span=85&view=free&yaw=71&pitch=38&z=20'
-  + '&face=bottom&coast=0&sea=0&coastCurtain=0&outer=0&mtl=0&istl=0&curtain=1&variants=1&mappedOnly=1&drag=orbit';
+  + '&face=bottom&coast=0&sea=0&coastCurtain=0&outer=0&mtl=0&istl=0&curtain=0&variants=1&mappedOnly=1&drag=orbit';
 
 async function settled(page, key) {
   await page.waitForFunction(k => history.state?.scene?.key === k, key);
@@ -43,7 +43,7 @@ async function verify(browser, width) {
     assert.equal(normal.plane, 'both');
     assert.equal(normal.scale, national ? '10' : '5');
     assert.equal(normal.drag, national ? 'pan' : 'orbit');
-    assert.equal(normal.layers['km-curtain'], !national);
+    assert.equal(normal.layers['km-curtain'], true);
     assert.equal(normal.layers['km-mapped-only'], false);
 
     await page.goto(site + custom);
@@ -80,6 +80,27 @@ async function verify(browser, width) {
     await page.reload();
     await settled(page, key);
     assert.deepEqual(await displayed(page), normal);
+    if(national){
+      const curtain=page.locator('.km-curtain'),canvas=page.locator('canvas');
+      await curtain.uncheck();
+      await settled(page,key);
+      assert.equal(new URL(page.url()).searchParams.get('curtain'),'0');
+      await page.reload();
+      await settled(page,key);
+      assert.equal(await curtain.isChecked(),false);
+      await canvas.evaluate(c=>{window.withoutCurtain=c.getContext('2d').getImageData(0,0,c.width,c.height).data;});
+      await page.locator(button).click();
+      await settled(page,key);
+      assert.deepEqual(await displayed(page),normal);
+      const changed=await canvas.evaluate(c=>{
+        const data=c.getContext('2d').getImageData(0,0,c.width,c.height).data;
+        let n=0;
+        for(let i=0;i<data.length;i+=4)if(Math.abs(data[i]-window.withoutCurtain[i])>3||Math.abs(data[i+2]-window.withoutCurtain[i+2])>3)n++;
+        delete window.withoutCurtain;
+        return n;
+      });
+      assert.ok(changed>10,'visible curtain on reset: '+key);
+    }
   }
 
   await page.goto(site);
@@ -101,6 +122,7 @@ async function verify(browser, width) {
   await page.locator('[data-model=japan]').click();
   await settled(page,'all');
   assert.deepEqual((await displayed(page)).lineKeys,[true,true]);
+  assert.ok(await page.locator('.km-curtain').isChecked());
   await page.locator('[data-model=kanto]').click();
   await settled(page,'kanto');
   assert.equal((await displayed(page)).layers['km-mtl'],false);
@@ -121,9 +143,24 @@ async function verify(browser, width) {
   await page.goto(site+'?mtl=1');
   await settled(page,'kanto');
   assert.equal((await displayed(page)).layers['km-mtl'],true);
+  // An earlier release remembered curtains off in the untouched national
+  // overview. Revisiting that dataset from an already-open tab upgrades it.
+  await page.goto(site+'?area=japan');
+  await settled(page,'all');
+  await page.locator('.kanto-home').click();
+  await settled(page,'kanto');
+  await page.evaluate(()=>{
+    const old=history.state;
+    history.replaceState({...old,openingVersion:7,memo:{...old.memo,japan:{...old.memo.japan,curtain:false}}},'');
+  });
+  await page.reload();
+  await settled(page,'kanto');
+  await page.locator('[data-model=japan]').click();
+  await settled(page,'all');
+  assert.ok(await page.locator('.km-curtain').isChecked());
   assert.deepEqual(errors,[]);
   await page.close();
-  console.log(width+'px: verified rendered MTL, all presets, model switching, URL overrides and back/forward.');
+  console.log(width+'px: verified rendered MTL and curtains, all presets, model switching, URL overrides and back/forward.');
 }
 async function main() {
   const browser = await chromium.launch(process.env.CHROME_BIN ? {executablePath:process.env.CHROME_BIN} : {});
