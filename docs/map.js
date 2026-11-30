@@ -9,7 +9,7 @@
  const summitsByName=new Map(atlasSummits.map(row=>[row[0],row]));
  const nationalAnchors=['東京','札幌','福岡','大阪','仙台','那覇','名古屋','広島','石垣','新潟','高松','鹿児島','釧路','金沢'];
  const minPitch=-85, maxPitch=90;
- const regionalZoom=1.15,defaultVertical=10;
+ const regionalZoom=1.15,kantoHomeVertical=5,overviewVertical=10;
  const basinCamera={lon:139.80162,lat:35.70523,alt:-1,span:84};
  const narrowBasinCamera={lon:139.69,lat:35.726,alt:-.2,span:94};
  const dragChoices=[...root.querySelectorAll('[name=drag-action]')];
@@ -790,6 +790,8 @@
      scale:vertical.value,plane:mode.value,coast:coast.checked,coastCurtain:coastCurtain.checked,sea:sea.checked,exterior:exterior.checked,fault:fault.checked,istl:istl.checked,curtain:curtain.checked,hypotheses:alternatives.checked,mappedOnly:mappedOnly.checked,tour:tourStop};
  }
  function isKantoOpening(isJapan,v,cam){return !isJapan&&v==='auto'&&!cam;}
+ // Keep the historical 10× interpretation of existing non-home links that omit z.
+ function urlDefaultVertical(isJapan,v,cam){return isKantoOpening(isJapan,v,cam)?kantoHomeVertical:overviewVertical;}
  function locationURL(s){
    const url=new URL(location.href);
    for(const k of ['area','place','lon','lat','span','alt','view','z','yaw','pitch','frame','face','coast','coastCurtain','sea','outer','mtl','istl','curtain','variants','mappedOnly','tour'])url.searchParams.delete(k);
@@ -805,7 +807,7 @@
      url.searchParams.set('yaw',s.yaw.toFixed(2));url.searchParams.set('pitch',s.pitch.toFixed(2));
      if(s.frame!=='wide')url.searchParams.set('frame',s.frame);
    }
-   if(Number(s.scale)!==defaultVertical)url.searchParams.set('z',s.scale);
+   if(Number(s.scale)!==urlDefaultVertical(s.national,sharedView,s.cam))url.searchParams.set('z',s.scale);
    if(s.plane!=='both')url.searchParams.set('face',s.plane);
    if(!s.coast)url.searchParams.set('coast','0');
    if(s.coastCurtain===false)url.searchParams.set('coastCurtain','0');
@@ -823,7 +825,7 @@
  }
  function storeEntry(push=false,state=snapshot()){
    if(push)navIndex++;
-   const payload={atlasNavigation:1,openingVersion:5,index:navIndex,scene:state,memo:{...memo},returnPoint};
+   const payload={atlasNavigation:1,openingVersion:6,index:navIndex,scene:state,memo:{...memo},returnPoint};
    const method=push?'pushState':'replaceState';
    try{history[method](payload,'',locationURL(state));}catch{history[method](payload,'');}
    backButton.disabled=navIndex===0;
@@ -932,7 +934,7 @@
  }
  function nationalOverview(){
    const [yaw,pitch]=openingAngles.all;
-   return {...snapshot(),national:true,key:'all',scale:String(defaultVertical),fault:isKantoOpening(national,view.value,camera)||fault.checked,autoFit:true,cam:null,view:'auto',frame:'wide',yaw,pitch};
+   return {...snapshot(),national:true,key:'all',scale:String(overviewVertical),fault:isKantoOpening(national,view.value,camera)||fault.checked,autoFit:true,cam:null,view:'auto',frame:'wide',yaw,pitch};
  }
  function openOverview(){if(!national||activeKey!=='all')go(nationalOverview());}
  function destinationCenter(key){
@@ -953,14 +955,14 @@
  function visitTrace(stop,resetScale=false){
    if(matchMedia('(max-width:800px)').matches&&canvas.getBoundingClientRect().bottom<0)root.querySelector('.map-panel').scrollIntoView({block:'start'});
    const [yaw,pitch]=recommendedAngles(stop.key);
-   const sameView=activeKey===stop.key&&camera===fittedCamera&&view.value==='auto'&&(!resetScale||Number(vertical.value)===defaultVertical);
-   go({...snapshot(),scale:resetScale?String(defaultVertical):vertical.value,national:true,key:stop.key,view:'auto',frame:'wide',yaw,pitch,autoFit:true,
+   const sameView=activeKey===stop.key&&camera===fittedCamera&&view.value==='auto'&&(!resetScale||Number(vertical.value)===overviewVertical);
+   go({...snapshot(),scale:resetScale?String(overviewVertical):vertical.value,national:true,key:stop.key,view:'auto',frame:'wide',yaw,pitch,autoFit:true,
        cam:null,fault:stop.line==='mtl'||fault.checked,istl:stop.line==='istl'||istl.checked,sea:true},sameView?'replace':'push');
  }
- function atKantoHome(){return isKantoOpening(national,view.value,camera)&&Number(vertical.value)===defaultVertical&&!fault.checked;}
+ function atKantoHome(){return isKantoOpening(national,view.value,camera)&&Number(vertical.value)===kantoHomeVertical&&!fault.checked;}
  root.querySelector('.kanto-home').addEventListener('click',()=>{
    const [yaw,pitch]=openingAngles.kanto;
-   go({...snapshot(),scale:String(defaultVertical),national:false,key:'kanto',view:'auto',frame:'plain',cam:null,autoFit:false,yaw,pitch,tour:null,fault:false},
+   go({...snapshot(),scale:String(kantoHomeVertical),national:false,key:'kanto',view:'auto',frame:'plain',cam:null,autoFit:false,yaw,pitch,tour:null,fault:false},
       atKantoHome()?'replace':'push');
  });
  for(const b of root.querySelectorAll('[data-follow]'))b.addEventListener('click',()=>visitTrace(tours[b.dataset.follow].stops[0],true));
@@ -985,7 +987,7 @@
    if(!national){
      const prev=snapshot();prev.view=history.state?.scene?.view??prev.view;storeEntry(false,prev);
    }
-   if(v==='auto'){vertical.value=String(defaultVertical);if(!national)fault.checked=false;}
+   if(v==='auto'){vertical.value=String(national?overviewVertical:kantoHomeVertical);if(!national)fault.checked=false;}
    applyView(v);lastCamera=null;scaleUI();storeEntry(!national);redraw();
  }
  view.addEventListener('change',()=>changePreset(view.value));
@@ -1213,7 +1215,7 @@
    const f=v==='auto'&&!isJapan?'plain':v==='free'?q.get('frame'):v;
    return {...initialKanto,national:isJapan,key,cam,autoFit:isJapan&&!cam,view:v,frame:['boso','plain','wells'].includes(f)?f:'wide',
      coastCurtain:q.get('coastCurtain')!=='0',mappedOnly:q.get('mappedOnly')==='1',
-     yaw:num('yaw',angles[0],-36000,36000),pitch:num('pitch',angles[1],minPitch,maxPitch),scale:String(num('z',defaultVertical,1,30)),
+     yaw:num('yaw',angles[0],-36000,36000),pitch:num('pitch',angles[1],minPitch,maxPitch),scale:String(num('z',urlDefaultVertical(isJapan,v,cam),1,30)),
      plane:['both','bottom','land'].includes(q.get('face'))?q.get('face'):'both',coast:q.get('coast')!=='0',sea:q.get('sea')!=='0',exterior:q.get('outer')!=='0',fault:q.has('mtl')?q.get('mtl')!=='0':!isKantoOpening(isJapan,v,cam),istl:q.get('istl')!=='0',curtain:q.has('curtain')?q.get('curtain')==='1':!isJapan,hypotheses:q.get('variants')==='1',tour:q.get('tour')};
  }
  function restoreEntry(entry,opening=false){
@@ -1221,9 +1223,15 @@
    if(entry?.atlasNavigation===1){
      navIndex=entry.index;Object.assign(memo,entry.memo);returnPoint=entry.returnPoint;
      const scene={...entry.scene};
+     if((entry.openingVersion??0)<6){
+       const oldHome=s=>s&&isKantoOpening(s.national,s.view,s.cam)&&Number(s.scale)===overviewVertical;
+       if(oldHome(memo.kanto))memo.kanto={...memo.kanto,scale:String(kantoHomeVertical)};
+       if(oldHome(returnPoint))returnPoint={...returnPoint,scale:String(kantoHomeVertical)};
+       if(oldHome(scene)&&!new URLSearchParams(location.search).has('z'))scene.scale=String(kantoHomeVertical);
+     }
      if(opening&&!entry.openingVersion){
        const query=new URLSearchParams(location.search);
-       if(!query.has('z')&&Number(scene.scale)===12)scene.scale=String(defaultVertical);
+       if(!query.has('z')&&Number(scene.scale)===12)scene.scale=String(overviewVertical);
        if(!scene.national&&!query.has('curtain'))scene.curtain=true;
      }
      if(opening){
@@ -1233,7 +1241,7 @@
        if((home||legacy)&&!['lon','lat','span','alt','view','frame','yaw','pitch'].some(key=>q.has(key))){
          const fresh=urlScene();
          Object.assign(scene,{national:fresh.national,key:fresh.key,tour:fresh.tour,view:fresh.view,frame:fresh.frame,yaw:fresh.yaw,pitch:fresh.pitch,cam:fresh.cam,autoFit:fresh.autoFit});
-         if(home)scene.fault=fresh.fault;
+         if(home){scene.fault=fresh.fault;scene.scale=fresh.scale;}
        }
      }
      if(!opening&&(entry.openingVersion??0)<5&&isKantoOpening(scene.national,scene.view,scene.cam)&&!new URLSearchParams(location.search).has('mtl'))scene.fault=false;
