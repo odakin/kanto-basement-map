@@ -15,7 +15,12 @@ const JapanAtlas = (() => {
   globalThis.japanDetail=Object.create(null);
   let loading,bounds,coverage,rings,groups,revision=0;
   async function decodeTiles(encoded,stride,destination){
-    const bytes=Uint8Array.from(atob(encoded),c=>c.charCodeAt(0));
+    let bytes;
+    if(Uint8Array.fromBase64)bytes=Uint8Array.fromBase64(encoded);
+    else{
+      const binary=atob(encoded);bytes=new Uint8Array(binary.length);
+      for(let i=0;i<binary.length;i++)bytes[i]=binary.charCodeAt(i);
+    }
     const stream=new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
     const buffer=await new Response(stream).arrayBuffer(),raw=new Uint8Array(buffer);
     const n=80/stride,gridBytes=n*n*4,maskBytes=Math.ceil(n*n/8),record=2+gridBytes+maskBytes;

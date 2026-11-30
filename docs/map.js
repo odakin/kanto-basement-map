@@ -408,7 +408,7 @@
    const halfX=w/(2*sc),halfY=(h/(2*sc)+cos*Number(vertical.value)*14)/sin;
    const lonRadius=(ac*halfX+as*halfY)/gridProjection(camera.lat),latRadius=(as*halfX+ac*halfY)/kmDegree;
    return JapanAtlas.windowFor([camera.lon-lonRadius,camera.lat-latRadius,camera.lon+lonRadius,camera.lat+latRadius],
-     Math.max(1,1.9/sc),renderedGrid);
+     Math.max(1,(performance.now()<movingUntil?3.9:1.9)/sc),renderedGrid);
  }
  window.addEventListener('atlas-detail',()=>{if(national)redraw();});
  function paint(){
