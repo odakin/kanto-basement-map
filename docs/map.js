@@ -614,10 +614,21 @@
    root.querySelector('.exterior-option').hidden=national;
    root.querySelector('.move-tools').hidden=!national||activeKey==='all';
    const steps=currentTour(),step=steps.findIndex(s=>s.key===tourStop);
-   root.querySelector('.trace-stop-name').textContent=step>=0?steps[step].label:'';
+   const stopName=root.querySelector('.trace-stop-name');
+   const progress=step<0?'':step===0?steps[0].label+'（全'+(steps.length-1)+'区間）':step+' / '+(steps.length-1)+'　'+steps[step].label;
+   if(stopName.textContent!==progress)stopName.textContent=progress;
    root.querySelector('.trace-steps').hidden=step<0;
-   root.querySelector('[data-trace-step="-1"]').disabled=step<=0;
-   root.querySelector('[data-trace-step="1"]').disabled=step===steps.length-1;
+   for(const button of root.querySelectorAll('[data-trace-step]')){
+     const direction=Number(button.dataset.traceStep),next=step>=0&&steps[step+direction];
+     if(!next&&step>=0&&document.activeElement===button)stopName.focus({preventScroll:true});
+     button.disabled=!next;
+     if(next)button.setAttribute('aria-label',(direction<0?'前の区間':'次の区間')+'　'+next.label);
+     else button.removeAttribute('aria-label');
+   }
+   for(const button of root.querySelectorAll('[data-follow]')){
+     if(activeKey===button.dataset.follow)button.setAttribute('aria-current','location');
+     else button.removeAttribute('aria-current');
+   }
    for(const b of root.querySelectorAll('[data-model]'))b.setAttribute('aria-pressed',String((b.dataset.model==='japan')===national));
    for(const opt of view.querySelectorAll('[value=wells],[value=plain],[value=boso]'))opt.disabled=national;
    const current=snapshot(),name=locationName(current);
@@ -625,7 +636,7 @@
      regionChoice.value=activeKey==='all'||activeKey.startsWith('city:')||traceStops.some(s=>s.key===activeKey)?activeKey:'custom';
      customOption.textContent=activeKey.startsWith('match:')?name:camera.lon.toFixed(2)+'°E / '+camera.lat.toFixed(2)+'°N';
      placeName.textContent=traceStops.some(s=>s.key===activeKey)?(activeKey.includes(':')?tours[activeKey.split(':')[0]].name+' ― '+name:name):activeKey==='all'?'日本列島の地震基盤':activeKey==='custom'?'全国の地震基盤':name+'周辺の地震基盤';
-     intro.textContent='見たい場所を拡大して、地表・海底とその下の地震基盤を見比べられます。';
+     intro.textContent=step>=0?(steps[0].line==='mtl'?'西から東へ':'北から南へ')+'、'+(steps.length-1)+'区間に分けて構造線をたどれます。':'見たい場所を拡大して、地表・海底とその下の地震基盤を見比べられます。';
    }else{
      placeName.textContent='関東平野の堆積層の底';intro.textContent=kantoIntro;
    }
@@ -700,8 +711,11 @@
  }
  function visitTrace(stop){
    if(matchMedia('(max-width:800px)').matches&&canvas.getBoundingClientRect().bottom<0)root.querySelector('.map-panel').scrollIntoView({block:'start'});
-   go({...snapshot(),national:true,key:stop.key,view:curtain.checked?'free':'top',frame:'wide',yaw:0,pitch:curtain.checked?58:90,
-       cam:traceCamera(stop),fault:stop.line==='mtl'||fault.checked,istl:stop.line==='istl'||istl.checked,sea:true});
+   const targetCamera=traceCamera(stop),targetPitch=curtain.checked?58:90;
+   const sameView=activeKey===stop.key&&yaw===0&&pitch===targetPitch&&!camera?.alt&&
+     camera?.lon===targetCamera.lon&&camera.lat===targetCamera.lat&&camera.span===targetCamera.span;
+   go({...snapshot(),national:true,key:stop.key,view:curtain.checked?'free':'top',frame:'wide',yaw:0,pitch:targetPitch,
+       cam:targetCamera,fault:stop.line==='mtl'||fault.checked,istl:stop.line==='istl'||istl.checked,sea:true},sameView?'replace':'push');
  }
  for(const b of root.querySelectorAll('[data-follow]'))b.addEventListener('click',()=>visitTrace(tours[b.dataset.follow].stops[0]));
  for(const button of root.querySelectorAll('[data-trace-step]'))button.addEventListener('click',()=>{
